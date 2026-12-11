@@ -24,7 +24,6 @@ import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import LocalOfferRoundedIcon from '@mui/icons-material/LocalOfferRounded';
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
-import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
@@ -49,7 +48,6 @@ const NAV: { href: string; label: MessageKey; icon: React.ReactNode }[] = [
   { href: '/orders', label: 'nav.orders', icon: <ReceiptLongRoundedIcon /> },
   { href: '/promotions', label: 'nav.offers', icon: <LocalOfferRoundedIcon /> },
   { href: '/support', label: 'nav.support', icon: <SupportAgentRoundedIcon /> },
-  { href: '/wallet', label: 'nav.wallet', icon: <AccountBalanceWalletRoundedIcon /> },
   { href: '/payments', label: 'nav.payments', icon: <HistoryRoundedIcon /> },
   { href: '/notifications', label: 'nav.notifications', icon: <NotificationsRoundedIcon /> },
   { href: '/profile', label: 'nav.profile', icon: <PersonRoundedIcon /> },
@@ -63,8 +61,6 @@ const TITLES: [string, MessageKey][] = [
   ['/order-confirmation', 'nav.orders'],
   ['/promotions', 'nav.offers'],
   ['/support', 'nav.support'],
-  ['/wallet', 'nav.wallet'],
-  ['/deposit-withdraw', 'nav.wallet'],
   ['/payments', 'nav.payments'],
   ['/notifications', 'nav.notifications'],
   ['/profile', 'nav.profile'],

@@ -22,7 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/i18n/LanguageContext';
 import type { MessageKey } from '@/i18n/messages';
 import { NETWORKS } from '@/lib/format';
-import { InView, Marquee, WordsIn } from '@/components/ui/motion';
+import { CountUp, InView, WordsIn } from '@/components/ui/motion';
 import NetworkCarousel from '@/components/ui/NetworkCarousel';
 
 const WHY: { icon: React.ReactNode; t: MessageKey; d: MessageKey; c: string }[] = [
@@ -62,25 +62,15 @@ export default function HomePage() {
         <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 2, py: { xs: 7, md: 10 } }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.1fr 0.9fr' }, gap: { xs: 6, md: 6 }, alignItems: 'center' }}>
             <Box>
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.75, py: 0.75, borderRadius: '999px', bgcolor: 'var(--cyan-muted)', border: '1px solid rgba(0,180,216,0.28)', mb: 3 }}>
-                  <Box className="status-dot live" />
-                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cyan-deep)' }}>{t('home.badge')}</Typography>
-                </Box>
-              </motion.div>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <Typography component="h1" sx={{ fontSize: { xs: '2.4rem', sm: '3rem', md: '3.8rem' }, fontWeight: 800, lineHeight: 1.08, letterSpacing: '-0.03em', color: 'var(--navy)', mb: 2.5 }}>
-                  <WordsIn text={t('home.title1')} delay={0.15} />
-                  <WordsIn text={t('home.title2')} delay={0.35} className="gradient-text" />
+                <Typography component="h1" sx={{ fontSize: { xs: '2.5rem', sm: '3.1rem', md: '4rem' }, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-0.035em', color: 'var(--navy)', mb: 4 }}>
+                  <WordsIn text={t('home.heroShort1')} delay={0.15} />
                   <br />
-                  <WordsIn text={t('home.title3')} delay={0.5} />
+                  <WordsIn text={t('home.heroShort2')} delay={0.35} className="gradient-text" />
                 </Typography>
               </motion.div>
-              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.2 }}>
-                <Typography sx={{ fontSize: { xs: '1.02rem', md: '1.15rem' }, color: 'var(--text-muted)', maxWidth: 540, mb: 4 }}>{t('home.subtitle')}</Typography>
-              </motion.div>
-              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.3 }}>
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 5 }}>
+              <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.45 }}>
+                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: { xs: 5, md: 7 } }}>
                   <Button size="large" variant="contained" endIcon={<ArrowForwardRoundedIcon />} onClick={start} className="btn-shine" sx={{ px: 3.5, py: 1.6, fontWeight: 800 }}>
                     {t('home.cta')}
                   </Button>
@@ -88,19 +78,19 @@ export default function HomePage() {
                     {t('home.ctaPlans')}
                   </Button>
                 </Box>
-                <Box sx={{ display: 'flex', gap: { xs: 3, md: 5 }, flexWrap: 'wrap' }}>
-                  {[
-                    [t('home.stat1'), t('home.stat1d')],
-                    [t('home.stat2'), t('home.stat2d')],
-                    [t('home.stat3'), t('home.stat3d')],
-                  ].map(([a, b]) => (
-                    <Box key={a}>
-                      <Typography className="stat-number" sx={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--navy)' }}>{a}</Typography>
-                      <Typography className="stat-label">{b}</Typography>
-                    </Box>
-                  ))}
-                </Box>
               </motion.div>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, auto)', justifyContent: 'start', columnGap: { xs: 3.5, md: 6 } }}>
+                {[
+                  { n: <CountUp value={4} />, l: t('home.numNetworks') },
+                  { n: <>24/7</>, l: t('home.numSupport') },
+                  { n: <CountUp value={3} />, l: t('home.numSteps') },
+                ].map((x, i) => (
+                  <motion.div key={x.l} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 + i * 0.1, duration: 0.6 }}>
+                    <Typography sx={{ fontSize: { xs: '2rem', md: '2.6rem' }, fontWeight: 800, color: 'var(--navy)', lineHeight: 1, letterSpacing: '-0.03em' }}>{x.n}</Typography>
+                    <Typography sx={{ fontSize: '0.85rem', color: 'var(--text-muted)', mt: 0.75, fontWeight: 600 }}>{x.l}</Typography>
+                  </motion.div>
+                ))}
+              </Box>
             </Box>
 
             {/* Glass network carousel */}
@@ -115,20 +105,6 @@ export default function HomePage() {
             </motion.div>
           </Box>
         </Container>
-      </Box>
-
-      {/* ── Moving network strip ── */}
-      <Box sx={{ py: { xs: 3, md: 4 }, borderBottom: '1px solid var(--border)', bgcolor: 'var(--surface)' }}>
-        <Marquee speed={26} gap={56}>
-          {[...NETWORKS, ...NETWORKS].map((n, i) => (
-            <Box key={`${n.name}-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
-              <Box sx={{ width: 44, height: 44, borderRadius: '14px', bgcolor: '#fff', border: '1px solid var(--border)', display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-xs)' }}>
-                <Image src={n.logo} alt="" width={30} height={30} style={{ objectFit: 'contain' }} />
-              </Box>
-              <Typography sx={{ fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', fontSize: '1.05rem' }}>{n.label}</Typography>
-            </Box>
-          ))}
-        </Marquee>
       </Box>
 
       {/* ── NETWORKS ── */}

@@ -31,7 +31,7 @@ const ITEMS: { href: string; label: MessageKey; icon: React.ReactNode; active: R
     label: 'nav.more',
     icon: <GridViewOutlinedIcon />,
     active: <GridViewRoundedIcon />,
-    match: ['/more', '/wallet', '/deposit-withdraw', '/payments', '/notifications', '/profile', '/settings', '/delete-account'],
+    match: ['/more', '/payments', '/notifications', '/profile', '/settings', '/delete-account'],
   },
 ];
 

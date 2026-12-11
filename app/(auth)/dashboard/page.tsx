@@ -13,14 +13,14 @@ import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 import WorkspacePremiumRoundedIcon from '@mui/icons-material/WorkspacePremiumRounded';
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
-import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { AnimatePresence, motion } from 'framer-motion';
 import apiClient from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/i18n/LanguageContext';
-import { ACTIVE_STATUSES, money, NETWORKS, timeAgo, toNum } from '@/lib/format';
+import { ACTIVE_STATUSES, NETWORKS, timeAgo, toNum } from '@/lib/format';
 import type { Announcement, Banner, Package, Promotion, Purchase } from '@/lib/types';
 import { NetworkLogo, Panel, SectionTitle, StatusChip } from '@/components/ui/kit';
 import { CountUp, Reveal } from '@/components/ui/motion';
@@ -44,7 +44,6 @@ export default function DashboardPage() {
   const [promos, setPromos] = useState<Promotion[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [orders, setOrders] = useState<Purchase[]>([]);
-  const [balance, setBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [slide, setSlide] = useState(0);
   const [q, setQ] = useState('');
@@ -52,20 +51,18 @@ export default function DashboardPage() {
 
   useEffect(() => {
     (async () => {
-      const [b, a, p, k, o, w] = await Promise.allSettled([
+      const [b, a, p, k, o] = await Promise.allSettled([
         apiClient.get('/banners'),
         apiClient.get('/announcements'),
         apiClient.get('/promotions'),
         apiClient.get('/packages'),
         apiClient.get('/purchases'),
-        apiClient.get('/users/profile'),
       ]);
       if (b.status === 'fulfilled') setBanners(b.value.data?.banners ?? []);
       if (a.status === 'fulfilled') setNews((a.value.data?.announcements ?? []).slice(0, 3));
       if (p.status === 'fulfilled') setPromos(p.value.data?.promotions ?? []);
       if (k.status === 'fulfilled') setPackages(k.value.data?.packages ?? []);
       if (o.status === 'fulfilled') setOrders(o.value.data?.purchases ?? []);
-      if (w.status === 'fulfilled') setBalance(toNum(w.value.data?.user?.wallet_balance));
       setLoading(false);
     })();
   }, []);
@@ -107,7 +104,7 @@ export default function DashboardPage() {
   const quick = [
     { label: t('dash.buyData'), href: '/packages', icon: <BoltRoundedIcon />, from: '#0A2E5C', to: '#00B4D8' },
     { label: t('nav.orders'), href: '/orders', icon: <ReceiptLongRoundedIcon />, from: '#7C3AED', to: '#A78BFA' },
-    { label: t('nav.wallet'), href: '/wallet', icon: <AccountBalanceWalletRoundedIcon />, from: '#059669', to: '#34D399' },
+    { label: t('nav.payments'), href: '/payments', icon: <HistoryRoundedIcon />, from: '#059669', to: '#34D399' },
     { label: t('nav.support'), href: '/support', icon: <SupportAgentRoundedIcon />, from: '#EA580C', to: '#FBBF24' },
   ];
 
@@ -284,21 +281,6 @@ export default function DashboardPage() {
           </motion.div>
         ))}
       </Box>
-
-      {/* Old wallet balance (like the app's legacy banner) */}
-      {balance > 0 && (
-        <Reveal index={2}>
-          <Panel onClick={() => router.push('/wallet')} sx={{ mb: 3, display: 'flex', alignItems: 'center', gap: 1.5, bgcolor: 'var(--warning-muted)', borderColor: 'transparent' }}>
-            <Box sx={{ width: 40, height: 40, borderRadius: '12px', bgcolor: 'rgba(245,158,11,0.18)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-              <AccountBalanceWalletRoundedIcon sx={{ color: 'var(--warning)' }} />
-            </Box>
-            <Typography sx={{ flex: 1, fontSize: '0.9rem', color: 'var(--text)', fontWeight: 600 }}>
-              {t('dash.legacyBalance', { amount: money(balance, locale) })}
-            </Typography>
-            <ArrowForwardRoundedIcon sx={{ color: 'var(--text-muted)' }} />
-          </Panel>
-        </Reveal>
-      )}
 
       {/* Banners */}
       {banners.length > 0 && (

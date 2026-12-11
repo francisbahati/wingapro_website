@@ -12,11 +12,9 @@ import {
   Box,
   Button,
   Dialog,
-  FormControlLabel,
   IconButton,
   InputAdornment,
   Slide,
-  Switch,
   TextField,
   Typography,
   useMediaQuery,
@@ -31,7 +29,6 @@ import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import HourglassTopRoundedIcon from '@mui/icons-material/HourglassTopRounded';
 import { AnimatePresence, motion } from 'framer-motion';
 import apiClient from '@/lib/api/client';
-import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/i18n/LanguageContext';
 import {
   apiMessage,
@@ -57,18 +54,16 @@ const SlideUp = forwardRef(function SlideUp(props: TransitionProps & { children:
 
 export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null; open: boolean; onClose: () => void }) {
   const { t, locale } = useT();
-  const { user } = useAuth();
   const router = useRouter();
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
-  // Fresh state each time the dialog is mounted (parents pass a `key`).
-  const initialPhone = user?.phone ? normalizePhone(user.phone) : '';
+  // Fresh, empty form each time the dialog is mounted (parents pass a `key`).
+  // Customers type every detail themselves — nothing is pre-filled.
   const [step, setStep] = useState<Step>('form');
-  const [name, setName] = useState(user?.username ?? '');
-  const [phone, setPhone] = useState(initialPhone);
-  const [samePayer, setSamePayer] = useState(true);
-  const [payer, setPayer] = useState(initialPhone);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [payer, setPayer] = useState('');
   const [error, setError] = useState('');
   const [fieldErr, setFieldErr] = useState<{ name?: string; phone?: string; payer?: string }>({});
   const [purchaseId, setPurchaseId] = useState<number | null>(null);
@@ -86,13 +81,13 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
 
   useEffect(() => stopPolling, []);
 
-  const payerPhone = samePayer ? phone : payer;
+  const payerPhone = payer;
 
   const validate = () => {
     const e: typeof fieldErr = {};
     if (!name.trim()) e.name = t('val.required');
     if (!isValidPhone(phone)) e.phone = t('val.phone');
-    if (!samePayer && !isValidPhone(payer)) e.payer = t('val.phone');
+    if (!isValidPhone(payer)) e.payer = t('val.phone');
     setFieldErr(e);
     return Object.keys(e).length === 0;
   };
@@ -177,10 +172,21 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
       maxWidth="xs"
       fullWidth
       slots={{ transition: SlideUp }}
-      slotProps={{ paper: { sx: { borderRadius: fullScreen ? 0 : '28px', overflow: 'hidden' } } }}
+      scroll="paper"
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: fullScreen ? 0 : '28px',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            maxHeight: fullScreen ? '100%' : 'calc(100% - 32px)',
+          },
+        },
+      }}
     >
-      {/* Header */}
-      <Box className="hero-card alive" sx={{ borderRadius: 0, p: 2.5, pb: 3 }}>
+      {/* Header (stays on top, the rest scrolls) */}
+      <Box className="hero-card alive" sx={{ borderRadius: 0, p: 2.5, pb: 2.5, flexShrink: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, position: 'relative', zIndex: 1 }}>
           <NetworkLogo network={pkg.network} size={50} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -196,17 +202,29 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
             </IconButton>
           )}
         </Box>
-        <Typography sx={{ mt: 2, fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', position: 'relative', zIndex: 1, color: '#fff' }}>
+        <Typography sx={{ mt: 1.5, fontSize: '1.8rem', fontWeight: 800, letterSpacing: '-0.02em', position: 'relative', zIndex: 1, color: '#fff' }}>
           <Box component="span" sx={{ fontSize: '1rem', opacity: 0.8, mr: 0.75 }}>TZS</Box>
           {price}
         </Typography>
       </Box>
 
-      <Box sx={{ p: { xs: 2.5, sm: 3 }, minHeight: 300 }}>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          WebkitOverflowScrolling: 'touch',
+          px: { xs: 2.5, sm: 3 },
+          pt: { xs: 2.5, sm: 3 },
+          pb: 0,
+          scrollbarWidth: 'thin',
+        }}
+      >
         <AnimatePresence mode="wait">
           {(step === 'form' || step === 'starting') && (
             <motion.div key="form" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.25 }}>
-              {error && <Alert severity="error" sx={{ mb: 2, borderRadius: '14px' }}>{error}</Alert>}
+              {error && <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, borderRadius: '14px' }}>{error}</Alert>}
 
               <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.06em', color: 'var(--text-muted)', mb: 1.25, textTransform: 'uppercase' }}>
                 {t('buy.delivery')}
@@ -214,6 +232,9 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
               <TextField
                 fullWidth
                 label={t('buy.recipientName')}
+                placeholder={t('buy.recipientName')}
+                autoComplete="off"
+                name="wp-recipient-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 error={!!fieldErr.name}
@@ -224,11 +245,14 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
               <TextField
                 fullWidth
                 label={t('buy.recipientPhone')}
+                placeholder="07XXXXXXXX"
+                autoComplete="off"
+                name="wp-recipient-phone"
                 value={phone}
                 inputMode="tel"
                 onChange={(e) => setPhone(e.target.value)}
                 error={!!fieldErr.phone}
-                helperText={fieldErr.phone ?? '0712345678'}
+                helperText={fieldErr.phone}
                 sx={{ mb: 2.5 }}
                 slotProps={{ input: { startAdornment: <InputAdornment position="start"><PhoneIphoneRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
               />
@@ -236,45 +260,52 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
               <Typography sx={{ fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.06em', color: 'var(--text-muted)', mb: 0.5, textTransform: 'uppercase' }}>
                 {t('buy.payer')}
               </Typography>
-              <FormControlLabel
-                control={<Switch checked={samePayer} onChange={(e) => setSamePayer(e.target.checked)} />}
-                label={<Typography sx={{ fontSize: '0.9rem', color: 'var(--text)' }}>{t('buy.useRecipient')}</Typography>}
-                sx={{ mb: 1 }}
+              <TextField
+                fullWidth
+                label={t('buy.payerPhone')}
+                placeholder="07XXXXXXXX"
+                autoComplete="off"
+                name="wp-payer-phone"
+                value={payer}
+                inputMode="tel"
+                onChange={(e) => setPayer(e.target.value)}
+                error={!!fieldErr.payer}
+                helperText={fieldErr.payer}
+                sx={{ mb: 1.5, mt: 1 }}
+                slotProps={{ input: { startAdornment: <InputAdornment position="start"><PhoneIphoneRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
               />
-              <AnimatePresence initial={false}>
-                {!samePayer && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
-                    <TextField
-                      fullWidth
-                      label={t('buy.payerPhone')}
-                      value={payer}
-                      inputMode="tel"
-                      onChange={(e) => setPayer(e.target.value)}
-                      error={!!fieldErr.payer}
-                      helperText={fieldErr.payer}
-                      sx={{ mb: 1.5, mt: 0.5 }}
-                      slotProps={{ input: { startAdornment: <InputAdornment position="start"><PhoneIphoneRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
               <Box sx={{ p: 1.5, borderRadius: '14px', bgcolor: 'var(--cyan-muted)', mb: 2.5 }}>
                 <Typography sx={{ fontSize: '0.82rem', color: 'var(--text)', lineHeight: 1.5 }}>{t('buy.payerHint')}</Typography>
                 <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-muted)', mt: 0.5 }}>{t('buy.methodMobile')}</Typography>
               </Box>
 
-              <Button fullWidth size="large" variant="contained" disabled={busy} onClick={pay} className="shine-sweep" sx={{ py: 1.6, fontSize: '1rem', fontWeight: 800 }}>
-                {busy ? t('buy.starting') : t('buy.pay', { amount: price })}
-              </Button>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, mt: 1.5, color: 'var(--text-muted)' }}>
-                <LockRoundedIcon sx={{ fontSize: 14 }} />
-                <Typography sx={{ fontSize: '0.75rem' }}>{t('buy.secure')}</Typography>
+              {/* Pay button stays visible at the bottom while the form scrolls */}
+              <Box
+                sx={{
+                  position: 'sticky',
+                  bottom: 0,
+                  mx: { xs: -2.5, sm: -3 },
+                  px: { xs: 2.5, sm: 3 },
+                  pt: 1.5,
+                  pb: 'calc(16px + env(safe-area-inset-bottom))',
+                  bgcolor: 'var(--surface)',
+                  borderTop: '1px solid var(--border)',
+                  zIndex: 2,
+                }}
+              >
+                <Button fullWidth size="large" variant="contained" disabled={busy} onClick={pay} className="shine-sweep" sx={{ py: 1.5, fontSize: '1rem', fontWeight: 800 }}>
+                  {busy ? t('buy.starting') : t('buy.pay', { amount: price })}
+                </Button>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, mt: 1, color: 'var(--text-muted)' }}>
+                  <LockRoundedIcon sx={{ fontSize: 14 }} />
+                  <Typography sx={{ fontSize: '0.75rem' }}>{t('buy.secure')}</Typography>
+                </Box>
               </Box>
             </motion.div>
           )}
 
           {step === 'waiting' && (
-            <motion.div key="wait" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center' }}>
+            <motion.div key="wait" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center', paddingBottom: 24 }}>
               <Box sx={{ py: 2 }}>
                 <PulseRings>
                   <PhoneIphoneRoundedIcon sx={{ fontSize: 36 }} />
@@ -295,7 +326,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
           )}
 
           {step === 'success' && (
-            <motion.div key="ok" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center' }}>
+            <motion.div key="ok" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center', paddingBottom: 24 }}>
               <Box sx={{ py: 2 }}>
                 <SuccessCheck />
               </Box>
@@ -309,7 +340,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
           )}
 
           {(step === 'failed' || step === 'timeout') && (
-            <motion.div key="fail" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ textAlign: 'center' }}>
+            <motion.div key="fail" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ textAlign: 'center', paddingBottom: 24 }}>
               <Box
                 sx={{
                   width: 84,

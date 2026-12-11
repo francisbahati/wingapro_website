@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
   // Exact hostnames or IPs only — Next.js 16 rejects glob wildcards.
   // Set DEV_ALLOWED_ORIGINS=localhost,192.168.1.5 in your .env.local
   allowedDevOrigins: devOrigins,
+
+  // The wallet is not part of the website any more.
+  async redirects() {
+    return [
+      { source: '/wallet', destination: '/dashboard', permanent: false },
+      { source: '/deposit-withdraw', destination: '/dashboard', permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

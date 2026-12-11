@@ -431,6 +431,11 @@ const sw = {
 
   // ── Public site ──
   'home.badge': 'Vifurushi vya data — haraka na nafuu',
+  'home.heroShort1': 'Data ya haraka,',
+  'home.heroShort2': 'mtandao wowote.',
+  'home.numNetworks': 'Mitandao',
+  'home.numSupport': 'Msaada',
+  'home.numSteps': 'Hatua tu',
   'home.title1': 'Data kwa',
   'home.title2': 'mtandao wowote',
   'home.title3': 'ndani ya sekunde.',
@@ -920,6 +925,11 @@ const en: Record<MessageKey, string> = {
   'more.app': 'App',
 
   'home.badge': 'Data bundles — fast and affordable',
+  'home.heroShort1': 'Fast data,',
+  'home.heroShort2': 'any network.',
+  'home.numNetworks': 'Networks',
+  'home.numSupport': 'Support',
+  'home.numSteps': 'Simple steps',
   'home.title1': 'Data for',
   'home.title2': 'every network',
   'home.title3': 'in seconds.',

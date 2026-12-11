@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar, Box, Typography } from '@mui/material';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
-import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
@@ -61,7 +60,6 @@ export default function MorePage() {
           title={t('more.money')}
           rows={[
             { icon: <BoltRoundedIcon />, label: t('nav.packages'), onClick: go('/packages') },
-            { icon: <AccountBalanceWalletRoundedIcon />, label: t('nav.wallet'), onClick: go('/wallet') },
             { icon: <HistoryRoundedIcon />, label: t('nav.payments'), onClick: go('/payments') },
           ]}
         />

@@ -48,8 +48,8 @@ export default function NotificationsPage() {
       router.push(`/orders/${n.relatedOrderId}`);
     } else if (s.includes('ticket') || s.includes('support')) {
       router.push('/support');
-    } else if (s.includes('withdraw') || s.includes('deposit') || s.includes('wallet')) {
-      router.push('/wallet');
+    } else if (s.includes('payment')) {
+      router.push('/payments');
     }
   };
 
