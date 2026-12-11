@@ -84,7 +84,7 @@ function SupportContent() {
       <PageHeader title={t('support.title')} />
 
       <Reveal>
-        <Box className="hero-card" sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3 }}>
+        <Box className="hero-card alive" sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3 }}>
           <Box sx={{ position: 'relative', zIndex: 1 }}>
             <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.4rem', md: '1.8rem' }, color: '#fff' }}>{t('support.heroTitle')}</Typography>
             <Typography sx={{ opacity: 0.85, mt: 0.5, mb: 2.5, maxWidth: 520 }}>{t('support.heroSubtitle')}</Typography>

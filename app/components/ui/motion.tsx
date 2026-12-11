@@ -1,8 +1,8 @@
 // app/components/ui/motion.tsx — small animation helpers (framer-motion).
 'use client';
 
-import { motion, useReducedMotion, type HTMLMotionProps } from 'framer-motion';
-import type { ReactNode } from 'react';
+import { animate, motion, useInView, useReducedMotion, type HTMLMotionProps } from 'framer-motion';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -123,5 +123,64 @@ export function PulseRings({ children, color = 'var(--cyan)' }: { children: Reac
         {children}
       </motion.div>
     </div>
+  );
+}
+
+/** Counts a number up from 0 when it comes into view. */
+export function CountUp({ value, duration = 1.2, format }: { value: number; duration?: number; format?: (n: number) => string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const seen = useInView(ref, { once: true });
+  const reduce = useReducedMotion();
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (!seen) return;
+    if (reduce) {
+      const id = window.setTimeout(() => setShown(value), 0);
+      return () => window.clearTimeout(id);
+    }
+    const controls = animate(0, value, { duration, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setShown(v) });
+    return () => controls.stop();
+  }, [seen, value, duration, reduce]);
+  const n = Math.round(shown);
+  return <span ref={ref}>{format ? format(n) : n.toLocaleString()}</span>;
+}
+
+/** Endless sideways strip (logos, badges). Children are rendered twice for a seamless loop. */
+export function Marquee({ children, speed = 28, gap = 24 }: { children: ReactNode; speed?: number; gap?: number }) {
+  const reduce = useReducedMotion();
+  return (
+    <div className="marquee-mask" style={{ overflow: 'hidden', width: '100%' }}>
+      <motion.div
+        style={{ display: 'flex', gap, width: 'max-content' }}
+        animate={reduce ? undefined : { x: ['0%', '-50%'] }}
+        transition={{ duration: speed, ease: 'linear', repeat: Infinity }}
+      >
+        <div style={{ display: 'flex', gap }}>{children}</div>
+        <div style={{ display: 'flex', gap }} aria-hidden>{children}</div>
+      </motion.div>
+    </div>
+  );
+}
+
+/** Splits a line into words that rise in one after another. */
+export function WordsIn({ text, delay = 0, className }: { text: string; delay?: number; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <span style={{ display: 'inline' }}>
+      {text.split(' ').map((w, i) => (
+        <span key={`${w}-${i}`} style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.08em' }}>
+          <motion.span
+            className={className}
+            style={{ display: 'inline-block' }}
+            initial={reduce ? false : { y: '105%' }}
+            animate={{ y: '0%' }}
+            transition={{ duration: 0.7, ease: EASE, delay: delay + i * 0.07 }}
+          >
+            {w}
+          </motion.span>
+          {'\u00A0'}
+        </span>
+      ))}
+    </span>
   );
 }

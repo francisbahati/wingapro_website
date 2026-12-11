@@ -72,7 +72,7 @@ export default function ContactPage() {
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '0.9fr 1.1fr' }, gap: 3 }}>
           <InView>
-            <Box className="hero-card" sx={{ p: { xs: 3, md: 4 }, height: '100%' }}>
+            <Box className="hero-card alive" sx={{ p: { xs: 3, md: 4 }, height: '100%' }}>
               <Box sx={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2.25 }}>
                 {info.map((c) => (
                   <Box

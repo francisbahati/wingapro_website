@@ -37,7 +37,7 @@ export default function PaymentsPage() {
       <PageHeader title={t('pay.title')} subtitle={data ? t('pay.count', { count: paid.length }) : undefined} />
       {!loading && !error && paid.length > 0 && (
         <Reveal>
-          <Box className="hero-card" sx={{ p: 3, mb: 3 }}>
+          <Box className="hero-card alive" sx={{ p: 3, mb: 3 }}>
             <Typography sx={{ opacity: 0.8, fontSize: '0.85rem', position: 'relative', zIndex: 1 }}>{t('pay.total')}</Typography>
             <Typography sx={{ fontWeight: 800, fontSize: '2.2rem', color: '#fff', letterSpacing: '-0.02em', position: 'relative', zIndex: 1 }}>
               <Box component="span" sx={{ fontSize: '1rem', opacity: 0.8, mr: 0.75 }}>TZS</Box>

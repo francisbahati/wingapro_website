@@ -9,6 +9,7 @@ import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import { useT } from '@/i18n/LanguageContext';
 import type { MessageKey } from '@/i18n/messages';
 import { networkInfo, statusColor } from '@/lib/format';
+import { motion } from 'framer-motion';
 import { Reveal } from './motion';
 
 export function PageHeader({
@@ -30,6 +31,12 @@ export function PageHeader({
           >
             {title}
           </Typography>
+          <motion.div
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: 'left', width: 44, height: 4, borderRadius: 4, marginTop: 8, background: 'linear-gradient(90deg, var(--navy), var(--cyan))' }}
+          />
           {subtitle && <Typography sx={{ color: 'var(--text-muted)', mt: 0.5, fontSize: '0.95rem' }}>{subtitle}</Typography>}
         </Box>
         {action}

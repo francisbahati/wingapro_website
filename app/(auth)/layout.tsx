@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Avatar,
   Badge,
@@ -208,17 +209,28 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                   borderRadius: '12px',
                   cursor: 'pointer',
                   textAlign: 'left',
-                  bgcolor: active ? 'var(--navy-muted)' : 'transparent',
+                  bgcolor: 'transparent',
                   color: active ? 'var(--navy)' : 'var(--text-muted)',
                   fontWeight: active ? 700 : 600,
                   fontSize: '0.92rem',
                   transition: 'background-color .2s, color .2s, transform .2s var(--ease-out)',
-                  '&:hover': { bgcolor: 'var(--navy-muted)', color: 'var(--navy)', transform: 'translateX(2px)' },
-                  '& svg': { fontSize: 21 },
+                  '&:hover': { color: 'var(--navy)', transform: 'translateX(3px)' },
+                  '&:hover .nav-hover': { opacity: 1 },
+                  '& > *:not(.nav-bg)': { position: 'relative', zIndex: 1 },
+                  '& svg': { fontSize: 21, transition: 'transform .3s cubic-bezier(.34,1.56,.64,1)' },
+                  '&:hover svg': { transform: 'scale(1.12)' },
                 }}
               >
+                <Box className="nav-bg nav-hover" sx={{ position: 'absolute', inset: 0, borderRadius: '12px', bgcolor: 'var(--bg-muted)', opacity: 0, transition: 'opacity .2s' }} />
                 {active && (
-                  <Box sx={{ position: 'absolute', left: -12, top: 10, bottom: 10, width: 4, borderRadius: 4, bgcolor: 'var(--cyan)' }} />
+                  <motion.span
+                    layoutId="side-active"
+                    className="nav-bg"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    style={{ position: 'absolute', inset: 0, borderRadius: 12, background: 'var(--navy-muted)' }}
+                  >
+                    <span style={{ position: 'absolute', left: -12, top: 10, bottom: 10, width: 4, borderRadius: 4, background: 'var(--cyan)' }} />
+                  </motion.span>
                 )}
                 {n.icon}
                 <Box component="span" sx={{ flex: 1 }}>{t(n.label)}</Box>
@@ -268,9 +280,19 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <Box sx={{ display: { xs: 'flex', md: 'none' }, flex: 1, minWidth: 0 }}>
           <Logo onClick={() => router.push('/dashboard')} />
         </Box>
-        <Typography sx={{ display: { xs: 'none', md: 'block' }, flex: 1, fontWeight: 800, fontSize: '1.15rem', color: 'var(--text)' }}>
-          {t(titleKey)}
-        </Typography>
+        <Box sx={{ display: { xs: 'none', md: 'block' }, flex: 1, position: 'relative', height: 30, overflow: 'hidden' }}>
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={titleKey}
+              initial={{ y: 24, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -24, opacity: 0 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--text)', lineHeight: '30px' }}>{t(titleKey)}</Typography>
+            </motion.div>
+          </AnimatePresence>
+        </Box>
 
         <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
           <LanguageToggle compact />

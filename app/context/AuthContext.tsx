@@ -166,9 +166,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     clearAuthCookies();
-    setUser(null);
-    router.push('/login');
-    router.refresh();
+    // Full navigation to the home page. We do not clear `user` first, because
+    // the account layout would see "no user" and send people to /login.
+    window.location.replace('/');
   };
 
   return (

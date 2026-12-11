@@ -10,7 +10,7 @@ import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 import { motion } from 'framer-motion';
 import { useT } from '@/i18n/LanguageContext';
-import { NETWORKS } from '@/lib/format';
+import NetworkCarousel from './ui/NetworkCarousel';
 import LanguageToggle from './LanguageToggle';
 import ThemeToggle from './ThemeToggle';
 
@@ -28,7 +28,7 @@ export default function AuthShell({ icon, title, subtitle, children }: { icon: R
     <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, bgcolor: 'var(--bg)' }}>
       {/* Brand side */}
       <Box
-        className="hero-card"
+        className="hero-card alive"
         sx={{
           borderRadius: 0,
           display: { xs: 'none', md: 'flex' },
@@ -55,7 +55,7 @@ export default function AuthShell({ icon, title, subtitle, children }: { icon: R
               <Box component="span" sx={{ color: 'var(--cyan-soft)' }}>{t('home.title3')}</Box>
             </Typography>
           </motion.div>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, mb: 5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, mb: 4 }}>
             {points.map((p, i) => (
               <motion.div key={p.text} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + i * 0.12 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -65,15 +65,9 @@ export default function AuthShell({ icon, title, subtitle, children }: { icon: R
               </motion.div>
             ))}
           </Box>
-          <Box sx={{ display: 'flex', gap: 1.5 }}>
-            {NETWORKS.map((n, i) => (
-              <motion.div key={n.name} animate={{ y: [0, -8, 0] }} transition={{ duration: 3, repeat: Infinity, delay: i * 0.35, ease: 'easeInOut' }}>
-                <Box sx={{ width: 58, height: 58, borderRadius: '18px', bgcolor: '#fff', display: 'grid', placeItems: 'center', boxShadow: '0 10px 24px rgba(0,0,0,0.2)' }}>
-                  <Image src={n.logo} alt={n.label} width={44} height={44} style={{ objectFit: 'contain' }} />
-                </Box>
-              </motion.div>
-            ))}
-          </Box>
+          <motion.div initial={{ opacity: 0, y: 30, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.4, ease: [0.16, 1, 0.3, 1] }} style={{ maxWidth: 380 }}>
+            <NetworkCarousel tone="dark" size="md" clickable={false} />
+          </motion.div>
         </Box>
         <Typography sx={{ opacity: 0.6, fontSize: '0.8rem', position: 'relative', zIndex: 1 }}>© {new Date().getFullYear()} WingaPro</Typography>
       </Box>

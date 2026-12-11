@@ -124,7 +124,7 @@ export default function OrderDetailPage() {
 
       {/* Header card */}
       <Reveal>
-        <Box className="hero-card" sx={{ p: { xs: 2.5, md: 3 }, mb: 2.5 }}>
+        <Box className="hero-card alive" sx={{ p: { xs: 2.5, md: 3 }, mb: 2.5 }}>
           <Box sx={{ position: 'relative', zIndex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
               <NetworkLogo network={order.network} size={52} />

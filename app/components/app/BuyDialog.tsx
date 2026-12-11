@@ -180,7 +180,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
       slotProps={{ paper: { sx: { borderRadius: fullScreen ? 0 : '28px', overflow: 'hidden' } } }}
     >
       {/* Header */}
-      <Box className="hero-card" sx={{ borderRadius: 0, p: 2.5, pb: 3 }}>
+      <Box className="hero-card alive" sx={{ borderRadius: 0, p: 2.5, pb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, position: 'relative', zIndex: 1 }}>
           <NetworkLogo network={pkg.network} size={50} />
           <Box sx={{ flex: 1, minWidth: 0 }}>

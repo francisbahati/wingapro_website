@@ -78,7 +78,7 @@ export default function AboutPage() {
 
       <Box sx={{ px: 2, py: { xs: 8, md: 10 } }}>
         <InView>
-          <Container maxWidth="lg" className="hero-card" sx={{ py: { xs: 6, md: 8 }, textAlign: 'center' }}>
+          <Container maxWidth="lg" className="hero-card alive" sx={{ py: { xs: 6, md: 8 }, textAlign: 'center' }}>
             <Box sx={{ position: 'relative', zIndex: 1 }}>
               <Typography component="h2" sx={{ fontSize: { xs: "1.75rem", md: "2.4rem" }, letterSpacing: "-0.02em", lineHeight: 1.15, color: '#fff !important', fontWeight: 800, mb: 1.5 }}>{t('home.ctaTitle')}</Typography>
               <Typography sx={{ color: 'rgba(255,255,255,0.8)', mb: 4, maxWidth: 560, mx: 'auto' }}>{t('home.ctaDesc')}</Typography>

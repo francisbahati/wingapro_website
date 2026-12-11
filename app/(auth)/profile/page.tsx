@@ -141,7 +141,7 @@ export default function ProfilePage() {
   return (
     <Box sx={{ maxWidth: 680, mx: 'auto' }}>
       <Reveal>
-        <Box className="hero-card" sx={{ p: 3, mb: 3, textAlign: 'center' }}>
+        <Box className="hero-card alive" sx={{ p: 3, mb: 3, textAlign: 'center' }}>
           <Box sx={{ position: 'relative', zIndex: 1 }}>
             <Avatar sx={{ width: 86, height: 86, mx: 'auto', mb: 1.5, fontSize: 34, fontWeight: 800, bgcolor: '#fff', color: 'var(--navy-deep)', boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}>
               {initials(user?.username)}
