@@ -51,7 +51,7 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
 
     // 🚫 Do NOT refresh if the server blocked us due to wrong role
-    const data: any = error.response?.data;
+    const data = error.response?.data as { message?: unknown } | undefined;
     const isRoleBlock =
       status === 403 &&
       typeof data?.message === 'string' &&

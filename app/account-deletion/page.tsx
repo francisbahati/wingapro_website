@@ -170,7 +170,7 @@ export default function AccountDeletionPublicPage() {
               <Typography sx={{ fontSize: '0.88rem', color: 'var(--text-muted)', mt: 2 }}>
                 Our team verifies your identity and processes the request within{' '}
                 <strong>7 business days</strong>. You can also call{' '}
-                <strong>+255 762 040 592</strong> (Mon–Sat, 8am–8pm EAT).
+                <strong>+255 626 280 497</strong> (Mon–Sat, 8am–8pm EAT).
               </Typography>
               <Button
                 variant="outlined" size="large" startIcon={<EmailRoundedIcon />}

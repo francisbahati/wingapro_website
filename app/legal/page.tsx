@@ -31,7 +31,7 @@ const PRIVACY: { title: string; body: string }[] = [
   { title: '7. Account & Data Deletion', body: `You can delete your account and the personal data we hold about you at any time.
 • In-app: Profile → Settings → "Delete Account"
 • Email: send from your registered address to support@wingapro.com with subject "Delete my account" and your username.
-• Phone: call +255 762 040 592 (Mon–Sat, 8am–8pm EAT).
+• Phone: call +255 626 280 497 (Mon–Sat, 8am–8pm EAT).
 
 After we verify your identity (usually within 2 business days):
 1. You must withdraw any wallet balance first (any remaining balance is refunded to your registered mobile-money number before deletion).
@@ -63,7 +63,7 @@ const TERMS: { title: string; body: string }[] = [
   { title: '14. Governing Law', body: `These Terms are governed by the laws of the United Republic of Tanzania. Any dispute is subject to the exclusive jurisdiction of the courts of Dar es Salaam, Tanzania.` },
   { title: '15. Changes', body: `We may update this document. The "Last updated" date above will change and, for material changes, we will notify you in the app or by email. Continued use after changes take effect constitutes acceptance.` },
   { title: '16. Contact', body: `Email: support@wingapro.com
-Phone: +255 762 040 592
+Phone: +255 626 280 497
 Address: Dar es Salaam, Tanzania` },
 ];
 
@@ -110,7 +110,7 @@ export default function LegalPage() {
 
         <Divider sx={{ my: 5, borderColor: 'var(--border)' }} />
         <Typography sx={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-          Questions? Email support@wingapro.com or call +255 762 040 592.
+          Questions? Email support@wingapro.com or call +255 626 280 497.
         </Typography>
       </Container>
       <Footer />

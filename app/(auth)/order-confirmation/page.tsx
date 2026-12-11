@@ -1,53 +1,42 @@
+// app/(auth)/order-confirmation/page.tsx — shown after the customer confirms receipt.
 'use client';
 
 import { Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { Box, Typography, Button, Paper, CircularProgress } from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import { useT } from '@/i18n/LanguageContext';
+import { SuccessCheck, Reveal } from '@/components/ui/motion';
 
-function OrderConfirmationContent() {
-  const searchParams = useSearchParams();
+function Content() {
+  const params = useSearchParams();
   const router = useRouter();
-  const packageName = searchParams.get('package') || 'Package';
-  const purchaseId = searchParams.get('id') || '';
+  const { t } = useT();
+  const id = params.get('id') || '';
+  const pkg = params.get('package') || '';
 
   return (
-    <Paper
-      sx={{
-        p: 4,
-        textAlign: 'center',
-        maxWidth: 400,
-        borderRadius: 3,
-        bgcolor: 'var(--surface)',
-        border: '1px solid var(--border)',
-      }}
-    >
-      <CheckCircleIcon sx={{ fontSize: 80, color: 'var(--success)', mb: 2 }} />
-      <Typography variant="h5" sx={{ fontWeight: 'bold', color: 'var(--navy)' }}>
-        🎉 Order Confirmed!
-      </Typography>
-      <Typography variant="body1" sx={{ mt: 2, color: 'var(--text)' }}>
-        You have successfully purchased <strong>{packageName}</strong> from WingaPro.
-      </Typography>
-      <Typography variant="body2" sx={{ mt: 1, color: 'var(--text-muted)' }}>
-        Order ID: #{purchaseId}
-      </Typography>
-      <Typography variant="body2" sx={{ mt: 1, color: 'var(--text-muted)' }}>
-        Thank you for using our service.
-      </Typography>
-      <Button variant="contained" sx={{ mt: 3 }} onClick={() => router.push('/dashboard')}>
-        Continue Shopping
-      </Button>
-    </Paper>
+    <Box sx={{ maxWidth: 440, mx: 'auto', textAlign: 'center', py: { xs: 4, md: 8 } }}>
+      <SuccessCheck size={110} />
+      <Reveal delay={0.3}>
+        <Typography sx={{ fontWeight: 800, fontSize: '1.7rem', color: 'var(--text)', mt: 3 }}>{t('status.completed')} 🎉</Typography>
+        {pkg && <Typography sx={{ fontWeight: 700, color: 'var(--navy)', mt: 1 }}>{pkg}</Typography>}
+        {id && <Typography sx={{ color: 'var(--text-muted)', mt: 0.5 }}>{t('orders.number', { id })}</Typography>}
+        <Typography sx={{ color: 'var(--text-muted)', mt: 1.5, mb: 4 }}>{t('status.msg.completed')}</Typography>
+        <Button fullWidth size="large" variant="contained" onClick={() => router.push('/packages')} sx={{ mb: 1.25 }}>
+          {t('dash.buyData')}
+        </Button>
+        <Button fullWidth size="large" variant="outlined" onClick={() => router.push('/orders')}>
+          {t('orders.title')}
+        </Button>
+      </Reveal>
+    </Box>
   );
 }
 
 export default function OrderConfirmationPage() {
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
-      <Suspense fallback={<CircularProgress />}>
-        <OrderConfirmationContent />
-      </Suspense>
-    </Box>
+    <Suspense fallback={<Box sx={{ display: 'grid', placeItems: 'center', py: 10 }}><CircularProgress /></Box>}>
+      <Content />
+    </Suspense>
   );
 }

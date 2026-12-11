@@ -1,45 +1,50 @@
 // app/components/Footer.tsx
+'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { Box, Container, Divider, Typography, Stack } from '@mui/material';
 import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
 import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import LocationOnRoundedIcon from '@mui/icons-material/LocationOnRounded';
+import { useT } from '@/i18n/LanguageContext';
+import type { MessageKey } from '@/i18n/messages';
 
-const COLUMNS = [
+const COLUMNS: { title: MessageKey; links: { label: MessageKey; href: string }[] }[] = [
   {
-    title: 'Product',
+    title: 'footer.product',
     links: [
-      { label: 'Packages', href: '/plans' },
-      { label: 'Download', href: '/download' },
-      { label: 'Dashboard', href: '/dashboard' },
+      { label: 'nav.plans', href: '/plans' },
+      { label: 'nav.download', href: '/download' },
+      { label: 'nav.dashboard', href: '/dashboard' },
     ],
   },
   {
-    title: 'Company',
+    title: 'footer.company',
     links: [
-      { label: 'About', href: '/about' },
-      { label: 'Contact', href: '/contact' },
-      { label: 'Recovery', href: '/recovery' },
+      { label: 'nav.about', href: '/about' },
+      { label: 'nav.contact', href: '/contact' },
+      { label: 'nav.recovery', href: '/forgot-password' },
     ],
   },
   {
-    title: 'Legal',
+    title: 'footer.legal',
     links: [
-      { label: 'Privacy & Terms', href: '/legal' },
-      { label: 'Children Safety', href: '/children-abuse' },
-      { label: 'Delete Account', href: '/account-deletion' },
+      { label: 'nav.legal', href: '/legal' },
+      { label: 'nav.childSafety', href: '/children-abuse' },
+      { label: 'nav.deleteAccount', href: '/account-deletion' },
     ],
   },
 ];
 
 const CONTACT = [
   { icon: <EmailRoundedIcon sx={{ fontSize: 16 }} />, text: 'support@wingapro.com' },
-  { icon: <PhoneRoundedIcon sx={{ fontSize: 16 }} />, text: '+255 762 040 592' },
+  { icon: <PhoneRoundedIcon sx={{ fontSize: 16 }} />, text: '+255 626 280 497' },
   { icon: <LocationOnRoundedIcon sx={{ fontSize: 16 }} />, text: 'Dar es Salaam, Tanzania' },
 ];
 
 export default function Footer() {
+  const { t } = useT();
   return (
     <Box
       component="footer"
@@ -129,8 +134,7 @@ export default function Footer() {
                 color: 'rgba(255,255,255,0.75)',
               }}
             >
-              Fast, secure and reliable data bundles for all major Tanzanian networks.
-              Instant delivery, trusted by thousands.
+              {t('footer.tagline')}
             </Typography>
 
             <Stack spacing={1.25}>
@@ -171,7 +175,7 @@ export default function Footer() {
                   letterSpacing: '-0.01em',
                 }}
               >
-                {col.title}
+                {t(col.title)}
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {col.links.map((l) => (
@@ -195,7 +199,7 @@ export default function Footer() {
                       (e.currentTarget as HTMLAnchorElement).style.transform = 'translateX(0)';
                     }}
                   >
-                    {l.label}
+                    {t(l.label)}
                   </Link>
                 ))}
               </Box>
@@ -216,10 +220,10 @@ export default function Footer() {
           }}
         >
           <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.55)' }}>
-            © {new Date().getFullYear()} WingaPro. All rights reserved.
+            © {new Date().getFullYear()} WingaPro. {t('footer.rights')}
           </Typography>
           <Typography sx={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.55)' }}>
-            Made with care in Tanzania 🇹🇿
+            {t('footer.made')}
           </Typography>
         </Box>
       </Container>

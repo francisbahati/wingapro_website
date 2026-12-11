@@ -1,102 +1,42 @@
-// app/contact/page.tsx
+// app/contact/page.tsx — contact form + office details.
 'use client';
 
 import { useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Container,
-  InputAdornment,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { AxiosError } from 'axios';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
+import { Alert, Box, Button, CircularProgress, Container, TextField, Typography } from '@mui/material';
 import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
 import PhoneRoundedIcon from '@mui/icons-material/PhoneRounded';
 import LocationOnRoundedIcon from '@mui/icons-material/LocationOnRounded';
-import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
-import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded';
+import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 import apiClient from '@/lib/api/client';
+import { useT } from '@/i18n/LanguageContext';
+import { apiMessage, isValidEmail, isValidPhone, normalizePhone, OFFICE_PHONE, OFFICE_PHONE_INTL, whatsappLink } from '@/lib/format';
+import { InView, SuccessCheck } from '@/components/ui/motion';
 
-const CONTACT_INFO = [
-  { icon: <EmailRoundedIcon />, label: 'Email', value: 'support@wingapro.com' },
-  { icon: <PhoneRoundedIcon />, label: 'Phone', value: '+255 762 040 592' },
-  { icon: <LocationOnRoundedIcon />, label: 'Location', value: 'Dar es Salaam, Tanzania' },
-];
-
-const MAX_MESSAGE_LENGTH = 5000;
-
-interface FormState {
-  name: string;
-  email: string;
-  phone: string;
-  message: string;
-}
-
-const INITIAL_FORM: FormState = { name: '', email: '', phone: '', message: '' };
-
-function normalizePhone(value: string): string {
-  let v = value.replace(/\s+/g, '').replace(/-/g, '');
-  if (v.startsWith('+255')) v = '0' + v.slice(4);
-  if (v.startsWith('255') && v.length === 12) v = '0' + v.slice(3);
-  if (v.length === 9 && /^\d+$/.test(v)) v = '0' + v;
-  return v;
-}
+const MAX = 5000;
 
 export default function ContactPage() {
-  const [form, setForm] = useState<FormState>(INITIAL_FORM);
-  const [submitted, setSubmitted] = useState(false);
+  const { t } = useT();
+  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const isValidPhone = (value: string) => /^0[67]\d{8}$/.test(normalizePhone(value));
-  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
     if (error) setError('');
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-
-    if (!form.name.trim()) {
-      setError('Please enter your name');
-      return;
-    }
-    if (!isValidEmail(form.email)) {
-      setError('Please enter a valid email address');
-      return;
-    }
-    if (!form.phone.trim()) {
-      setError('Please enter your phone number so we can reach you');
-      return;
-    }
-    if (!isValidPhone(form.phone)) {
-      setError('Enter a valid Tanzanian number (e.g. 0712345678)');
-      return;
-    }
-    if (!form.message.trim() || form.message.trim().length < 10) {
-      setError('Please write a message (at least 10 characters)');
-      return;
-    }
-    if (form.message.length > MAX_MESSAGE_LENGTH) {
-      setError(`Message is too long (maximum ${MAX_MESSAGE_LENGTH.toLocaleString()} characters)`);
-      return;
-    }
-
+    if (!form.name.trim()) return setError(t('val.required'));
+    if (!isValidEmail(form.email)) return setError(t('val.email'));
+    if (!isValidPhone(form.phone)) return setError(t('val.phone'));
+    if (form.message.trim().length < 10 || form.message.length > MAX) return setError(t('val.required'));
     setLoading(true);
-
     try {
       await apiClient.post('/contact', {
         name: form.name.trim(),
@@ -104,256 +44,92 @@ export default function ContactPage() {
         phone: normalizePhone(form.phone),
         message: form.message.trim(),
       });
-
-      setSubmitted(true);
-      setForm(INITIAL_FORM);
+      setSent(true);
+      setForm({ name: '', email: '', phone: '', message: '' });
     } catch (err) {
-      if (err instanceof AxiosError) {
-        setError(
-          err.response?.data?.message ||
-            'Failed to send message. Please try again or email us directly.'
-        );
-      } else {
-        setError('An unexpected error occurred. Please try again.');
-      }
+      setError(apiMessage(err, t('common.error'), t('common.networkError')));
     } finally {
       setLoading(false);
     }
   };
 
+  const info = [
+    { icon: <PhoneRoundedIcon />, label: t('contact.phone'), value: OFFICE_PHONE_INTL, href: `tel:${OFFICE_PHONE}` },
+    { icon: <WhatsAppIcon />, label: 'WhatsApp', value: OFFICE_PHONE_INTL, href: whatsappLink(t('support.whatsappMessage')) },
+    { icon: <EmailRoundedIcon />, label: t('contact.email'), value: 'support@wingapro.com', href: 'mailto:support@wingapro.com' },
+    { icon: <LocationOnRoundedIcon />, label: t('contact.office'), value: t('contact.officeAddress') },
+    { icon: <ScheduleRoundedIcon />, label: '⏰', value: t('contact.hours') },
+  ];
+
   return (
-    <Box sx={{ bgcolor: 'var(--bg)', minHeight: '100vh' }}>
+    <Box sx={{ bgcolor: 'var(--bg)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Navbar />
+      <Container maxWidth="lg" sx={{ py: { xs: 7, md: 10 }, flex: 1 }}>
+        <InView>
+          <Typography component="h1" align="center" sx={{ fontSize: { xs: "2.2rem", md: "3.2rem" }, letterSpacing: "-0.03em", lineHeight: 1.1, fontWeight: 800, color: 'var(--navy)', mb: 1.5 }}>{t('contact.title')}</Typography>
+          <Typography align="center" sx={{ color: 'var(--text-muted)', mb: 6, maxWidth: 560, mx: 'auto' }}>{t('contact.subtitle')}</Typography>
+        </InView>
 
-      <Container maxWidth="lg" sx={{ py: { xs: 8, md: 10 } }}>
-        <Typography
-          component="h1"
-          align="center"
-          sx={{ mb: 1.5, color: 'var(--navy)', fontWeight: 800 }}
-        >
-          Contact{' '}
-          <Box component="span" sx={{ color: 'var(--cyan)' }}>
-            Us
-          </Box>
-        </Typography>
-        <Typography
-          align="center"
-          sx={{ mb: 6, maxWidth: 640, mx: 'auto', color: 'var(--text-muted)' }}
-        >
-          We&apos;re here to help. Reach out to us anytime.
-        </Typography>
-
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-            gap: 6,
-          }}
-        >
-          {/* INFO */}
-          <Box>
-            <Typography
-              sx={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--navy)', mb: 3 }}
-            >
-              Contact Information
-            </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              {CONTACT_INFO.map((item) => (
-                <Box key={item.label} sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '0.9fr 1.1fr' }, gap: 3 }}>
+          <InView>
+            <Box className="hero-card" sx={{ p: { xs: 3, md: 4 }, height: '100%' }}>
+              <Box sx={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2.25 }}>
+                {info.map((c) => (
                   <Box
-                    sx={{
-                      width: 48,
-                      height: 48,
-                      bgcolor: 'var(--navy)',
-                      color: '#fff',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      boxShadow: '0 6px 16px rgba(10,46,92,0.20)',
-                    }}
+                    key={c.value + c.label}
+                    component={c.href ? 'a' : 'div'}
+                    href={c.href}
+                    target={c.href?.startsWith('http') ? '_blank' : undefined}
+                    rel="noopener"
+                    sx={{ display: 'flex', gap: 1.5, alignItems: 'center', color: '#fff', textDecoration: 'none' }}
                   >
-                    {item.icon}
+                    <Box sx={{ width: 44, height: 44, borderRadius: '14px', bgcolor: 'rgba(255,255,255,0.12)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>{c.icon}</Box>
+                    <Box>
+                      <Typography sx={{ fontSize: '0.75rem', opacity: 0.7 }}>{c.label}</Typography>
+                      <Typography sx={{ fontWeight: 700, color: '#fff' }}>{c.value}</Typography>
+                    </Box>
                   </Box>
-                  <Box>
-                    <Typography sx={{ fontWeight: 600, color: 'var(--navy)' }}>
-                      {item.label}
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                      {item.value}
-                    </Typography>
-                  </Box>
-                </Box>
-              ))}
+                ))}
+              </Box>
             </Box>
+          </InView>
 
-            <Box
-              sx={{
-                mt: 4,
-                p: 2.5,
-                borderRadius: 3,
-                bgcolor: 'var(--cyan-muted)',
-                border: '1px solid rgba(0,180,216,0.18)',
-              }}
-            >
-              <Typography variant="body2" sx={{ color: 'var(--navy)', fontWeight: 600, mb: 0.5 }}>
-                Need a quick reply?
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}
-              >
-                Include your phone number so our team can reach you directly. We reply
-                within a few hours on business days.
-              </Typography>
-            </Box>
-          </Box>
-
-          {/* FORM */}
-          <Card
-            sx={{
-              borderRadius: 3,
-              bgcolor: 'var(--surface)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            <CardContent sx={{ p: 4 }}>
-              {submitted ? (
-                <Box sx={{ textAlign: 'center', py: 2 }}>
-                  <Box
-                    sx={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: '50%',
-                      bgcolor: 'var(--success-muted)',
-                      color: 'var(--success)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      mx: 'auto',
-                      mb: 2,
-                    }}
-                  >
-                    <SendRoundedIcon sx={{ fontSize: 30 }} />
-                  </Box>
-                  <Typography variant="h6" sx={{ color: 'var(--navy)', fontWeight: 700, mb: 1 }}>
-                    Message sent successfully!
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'var(--text-muted)', mb: 3 }}>
-                    Our support team has received your message and will get back to you
-                    shortly.
-                  </Typography>
-                  <Button variant="outlined" onClick={() => setSubmitted(false)} sx={{ mt: 1 }}>
-                    Send another message
-                  </Button>
+          <InView index={1}>
+            <Box sx={{ p: { xs: 3, md: 4 }, borderRadius: '28px', bgcolor: 'var(--surface)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-md)' }}>
+              {sent ? (
+                <Box sx={{ textAlign: 'center', py: 4 }}>
+                  <SuccessCheck />
+                  <Typography sx={{ fontWeight: 700, color: 'var(--text)', mt: 3, mb: 3 }}>{t('contact.sent')}</Typography>
+                  <Button variant="outlined" onClick={() => setSent(false)}>{t('common.back')}</Button>
                 </Box>
               ) : (
-                <Box component="form" onSubmit={handleSubmit} noValidate>
+                <Box component="form" onSubmit={submit} noValidate>
+                  {error && <Alert severity="error" sx={{ mb: 2, borderRadius: '14px' }}>{error}</Alert>}
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, mb: 2 }}>
+                    <TextField label={t('contact.name')} value={form.name} onChange={set('name')} required fullWidth />
+                    <TextField label={t('contact.phone')} value={form.phone} onChange={set('phone')} inputMode="tel" placeholder="0712345678" required fullWidth />
+                  </Box>
+                  <TextField label={t('contact.email')} type="email" value={form.email} onChange={set('email')} required fullWidth sx={{ mb: 2 }} />
                   <TextField
-                    label="Full name"
-                    name="name"
-                    fullWidth
-                    required
-                    margin="normal"
-                    value={form.name}
-                    onChange={handleChange}
-                    autoComplete="name"
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonOutlineRoundedIcon sx={{ color: 'var(--text-muted)', fontSize: 20 }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-
-                  <TextField
-                    label="Email"
-                    name="email"
-                    type="email"
-                    fullWidth
-                    required
-                    margin="normal"
-                    value={form.email}
-                    onChange={handleChange}
-                    autoComplete="email"
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <MailOutlineRoundedIcon sx={{ color: 'var(--text-muted)', fontSize: 20 }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-
-                  <TextField
-                    label="Phone number"
-                    name="phone"
-                    type="tel"
-                    fullWidth
-                    required
-                    margin="normal"
-                    value={form.phone}
-                    onChange={handleChange}
-                    placeholder="e.g. 0712345678"
-                    autoComplete="tel"
-                    helperText="So we can reach you directly"
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PhoneRoundedIcon sx={{ color: 'var(--text-muted)', fontSize: 20 }} />
-                        </InputAdornment>
-                      ),
-                    }}
-                  />
-
-                  <TextField
-                    label="Message"
-                    name="message"
-                    multiline
-                    rows={5}
-                    fullWidth
-                    required
-                    margin="normal"
+                    label={t('contact.message')}
                     value={form.message}
-                    onChange={handleChange}
-                    placeholder="Tell us how we can help…"
-                    inputProps={{ maxLength: MAX_MESSAGE_LENGTH }}
-                    helperText={`${form.message.length} / ${MAX_MESSAGE_LENGTH} characters`}
-                  />
-
-                  {error && (
-                    <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
-                      {error}
-                    </Alert>
-                  )}
-
-                  <Button
-                    type="submit"
-                    variant="contained"
+                    onChange={set('message')}
+                    required
                     fullWidth
-                    size="large"
-                    disabled={loading}
-                    className="btn-shine"
-                    startIcon={
-                      loading ? (
-                        <CircularProgress size={18} color="inherit" />
-                      ) : (
-                        <SendRoundedIcon />
-                      )
-                    }
-                    sx={{ mt: 3, py: 1.6 }}
-                  >
-                    {loading ? 'Sending…' : 'Send Message'}
+                    multiline
+                    minRows={5}
+                    helperText={`${form.message.length}/${MAX}`}
+                    sx={{ mb: 2.5 }}
+                  />
+                  <Button type="submit" variant="contained" size="large" fullWidth disabled={loading} endIcon={!loading && <SendRoundedIcon />} sx={{ py: 1.5, fontWeight: 800 }}>
+                    {loading ? <CircularProgress size={22} color="inherit" /> : t('contact.send')}
                   </Button>
                 </Box>
               )}
-            </CardContent>
-          </Card>
+            </Box>
+          </InView>
         </Box>
       </Container>
-
       <Footer />
     </Box>
   );

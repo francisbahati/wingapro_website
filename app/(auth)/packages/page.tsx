@@ -1,330 +1,162 @@
-// app/(auth)/packages/page.tsx
+// app/(auth)/packages/page.tsx — all packages, per network, search, price filter, sort.
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Button,
-  Chip,
-  TextField,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  CircularProgress,
-  Alert,
-  Skeleton,
-} from '@mui/material';
+import { Suspense, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Box, Button, Collapse, InputAdornment, MenuItem, TextField } from '@mui/material';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
+import Inventory2RoundedIcon from '@mui/icons-material/Inventory2Rounded';
 import apiClient from '@/lib/api/client';
-import { AxiosError } from 'axios';
+import { useT } from '@/i18n/LanguageContext';
+import { useApi } from '@/lib/useApi';
+import { NETWORKS, networkLabel, toNum } from '@/lib/format';
+import type { Package, Promotion } from '@/lib/types';
+import { CardSkeletons, EmptyState, ErrorBlock, PageHeader, PillTabs } from '@/components/ui/kit';
+import { Reveal } from '@/components/ui/motion';
+import PackageCard from '@/components/app/PackageCard';
+import BuyDialog from '@/components/app/BuyDialog';
 
-interface Package {
-  id: number;
-  name: string;
-  network: string;
-  dataSize: string;
-  validity: string;
-  price: number;
-  description?: string;
-}
-
-function normalizePhone(value: string): string {
-  let v = value.replace(/\s+/g, '').replace(/-/g, '');
-  if (v.startsWith('+255')) v = '0' + v.slice(4);
-  if (v.startsWith('255') && v.length === 12) v = '0' + v.slice(3);
-  if (v.length === 9 && /^\d+$/.test(v)) v = '0' + v;
-  return v;
-}
-
-const isValidPhone = (v: string) => /^0[67]\d{8}$/.test(normalizePhone(v));
-
-function generateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  return `pur-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
+type Sort = 'low' | 'high' | 'new';
 
 function PackagesContent() {
-  const searchParams = useSearchParams();
   const router = useRouter();
-  const networkFilter = searchParams.get('network') || '';
-  const searchQuery = searchParams.get('search') || '';
-  const minPrice = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : null;
-  const maxPrice = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : null;
+  const params = useSearchParams();
+  const { t } = useT();
+  const network = params.get('network') || 'all';
+  const [q, setQ] = useState(params.get('search') || '');
+  const [sort, setSort] = useState<Sort>('low');
+  const [showFilter, setShowFilter] = useState(false);
+  const [minP, setMinP] = useState('');
+  const [maxP, setMaxP] = useState('');
+  const [buying, setBuying] = useState<Package | null>(null);
 
-  const [packages, setPackages] = useState<Package[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
-  const [buyDialogOpen, setBuyDialogOpen] = useState(false);
-  const [recipientName, setRecipientName] = useState('');
-  const [recipientPhone, setRecipientPhone] = useState('');
-  const [dialogError, setDialogError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    const fetchPackages = async () => {
-      try {
-        const res = await apiClient.get('/packages');
-        let data: Package[] = res.data.packages || [];
-        if (networkFilter) data = data.filter((p) => p.network === networkFilter);
-        if (searchQuery) {
-          const q = searchQuery.toLowerCase();
-          data = data.filter(
-            (p) =>
-              p.name.toLowerCase().includes(q) ||
-              p.network.toLowerCase().includes(q) ||
-              p.price.toString().includes(q)
-          );
-        }
-        if (minPrice !== null) data = data.filter((p) => p.price >= minPrice);
-        if (maxPrice !== null) data = data.filter((p) => p.price <= maxPrice);
-        setPackages(data);
-      } catch (err) {
-        if (err instanceof AxiosError) {
-          setError(err.response?.data?.message || 'Failed to load packages');
-        } else {
-          setError('An unexpected error occurred');
-        }
-      } finally {
-        setLoading(false);
-      }
+  const { data, loading, error, reload } = useApi(async () => {
+    const [p, pr] = await Promise.all([
+      apiClient.get('/packages'),
+      apiClient.get('/promotions').catch(() => ({ data: { promotions: [] } })),
+    ]);
+    return {
+      packages: (p.data?.packages ?? []) as Package[],
+      promotions: (pr.data?.promotions ?? []) as Promotion[],
     };
-    fetchPackages();
-  }, [networkFilter, searchQuery, minPrice, maxPrice]);
+  });
 
-  const handleBuy = (pkg: Package) => {
-    setSelectedPackage(pkg);
-    setDialogError('');
-    setBuyDialogOpen(true);
+  const list = useMemo(() => {
+    let l = data?.packages ?? [];
+    if (network !== 'all') l = l.filter((p) => p.network?.toLowerCase() === network.toLowerCase());
+    const s = q.trim().toLowerCase();
+    if (s) {
+      l = l.filter((p) =>
+        [p.name, p.network, networkLabel(p.network), p.dataSize, p.validity, String(p.price)].some((v) => String(v ?? '').toLowerCase().includes(s)),
+      );
+    }
+    if (minP) l = l.filter((p) => toNum(p.price) >= toNum(minP));
+    if (maxP) l = l.filter((p) => toNum(p.price) <= toNum(maxP));
+    const sorted = [...l];
+    if (sort === 'low') sorted.sort((a, b) => toNum(a.price) - toNum(b.price));
+    if (sort === 'high') sorted.sort((a, b) => toNum(b.price) - toNum(a.price));
+    if (sort === 'new') sorted.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+    return sorted;
+  }, [data, network, q, minP, maxP, sort]);
+
+  const discountFor = (id: number) => {
+    const pr = data?.promotions.find((x) => x.Package?.id === id);
+    return pr ? toNum(pr.discount) || undefined : undefined;
   };
 
-  const handleConfirmPurchase = async () => {
-    setDialogError('');
-
-    if (!recipientName.trim()) {
-      setDialogError('Please enter the recipient name');
-      return;
-    }
-    if (!recipientPhone.trim()) {
-      setDialogError('Please enter the recipient phone number');
-      return;
-    }
-    if (!isValidPhone(recipientPhone)) {
-      setDialogError('Enter a valid Tanzanian number (e.g. 0712345678)');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const idempotencyKey = generateIdempotencyKey();
-
-      await apiClient.post('/purchase', {
-        packageId: selectedPackage?.id,
-        recipientName: recipientName.trim(),
-        recipientPhone: normalizePhone(recipientPhone),
-        network: selectedPackage?.network,
-        idempotencyKey,
-      });
-      setBuyDialogOpen(false);
-      router.push('/orders');
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        setDialogError(err.response?.data?.message || 'Purchase failed');
-      } else {
-        setDialogError('An unexpected error occurred');
-      }
-    } finally {
-      setSubmitting(false);
-    }
+  const setNetwork = (n: string) => {
+    const sp = new URLSearchParams(params.toString());
+    if (n === 'all') sp.delete('network');
+    else sp.set('network', n);
+    router.replace(`/packages${sp.toString() ? `?${sp}` : ''}`, { scroll: false });
   };
 
-  if (loading) {
-    return (
-      <Box sx={{ p: 3 }}>
-        {[1, 2, 3].map((i) => (
-          <Card
-            key={i}
-            sx={{ mb: 2, bgcolor: 'var(--surface)', border: '1px solid var(--border)' }}
-          >
-            <CardContent>
-              <Skeleton variant="text" width="60%" />
-              <Skeleton variant="text" width="40%" />
-              <Skeleton variant="rectangular" height={40} />
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box sx={{ p: 3, textAlign: 'center' }}>
-        <Alert severity="error">{error}</Alert>
-        <Button
-          variant="contained"
-          onClick={() => window.location.reload()}
-          sx={{ mt: 2 }}
-        >
-          Retry
-        </Button>
-      </Box>
-    );
-  }
+  const counts = (n: string) => (data?.packages ?? []).filter((p) => n === 'all' || p.network?.toLowerCase() === n.toLowerCase()).length;
 
   return (
-    <Box sx={{ p: 3, bgcolor: 'var(--bg)', minHeight: '100vh' }}>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 3, color: 'var(--navy)' }}>
-        {networkFilter ? `${networkFilter} Packages` : 'All Packages'}
-      </Typography>
+    <Box>
+      <PageHeader
+        title={network === 'all' ? t('pkg.all') : t('pkg.network', { network: networkLabel(network) })}
+        subtitle={data ? t('pkg.count', { count: list.length }) : undefined}
+      />
 
-      {packages.length === 0 ? (
-        <Typography variant="body1" sx={{ color: 'var(--text-muted)' }}>
-          No packages match your criteria.
-        </Typography>
-      ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
-            gap: 3,
-          }}
-        >
-          {packages.map((pkg) => (
-            <Card
-              key={pkg.id}
-              sx={{
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                borderRadius: 3,
-                bgcolor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                transition: 'transform 0.3s, box-shadow 0.3s',
-                '&:hover': {
-                  transform: 'translateY(-5px)',
-                  boxShadow: '0 20px 40px rgba(15,23,42,0.12)',
-                },
+      <Reveal index={1}>
+        <Box sx={{ display: 'flex', gap: 1.25, mb: 2 }}>
+          <TextField
+            fullWidth
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('dash.searchHint')}
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
+          />
+          <Button
+            variant={showFilter ? 'contained' : 'outlined'}
+            onClick={() => setShowFilter((v) => !v)}
+            sx={{ minWidth: 56, borderRadius: '14px' }}
+            aria-label={t('pkg.filter')}
+          >
+            <TuneRoundedIcon />
+          </Button>
+        </Box>
+        <Collapse in={showFilter}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr auto' }, gap: 1.25, mb: 2, p: 2, borderRadius: '18px', bgcolor: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <TextField size="small" type="number" label={t('pkg.minPrice')} value={minP} onChange={(e) => setMinP(e.target.value)} />
+            <TextField size="small" type="number" label={t('pkg.maxPrice')} value={maxP} onChange={(e) => setMaxP(e.target.value)} />
+            <TextField size="small" select label={t('pkg.sort')} value={sort} onChange={(e) => setSort(e.target.value as Sort)} sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+              <MenuItem value="low">{t('pkg.sortLow')}</MenuItem>
+              <MenuItem value="high">{t('pkg.sortHigh')}</MenuItem>
+              <MenuItem value="new">{t('pkg.sortNew')}</MenuItem>
+            </TextField>
+            <Button
+              onClick={() => {
+                setMinP('');
+                setMaxP('');
+                setSort('low');
+                setQ('');
               }}
+              sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
             >
-              <CardContent sx={{ flexGrow: 1, textAlign: 'center' }}>
-                <Chip
-                  label={pkg.network}
-                  size="small"
-                  sx={{ bgcolor: 'var(--navy)', color: 'white', mb: 1 }}
-                />
-                <Typography
-                  variant="h6"
-                  component="div"
-                  sx={{ fontWeight: 700, color: 'var(--navy)' }}
-                >
-                  {pkg.name}
-                </Typography>
-                <Typography variant="body2" sx={{ my: 1, color: 'var(--text-muted)' }}>
-                  {pkg.dataSize} • {pkg.validity}
-                </Typography>
-                {pkg.description && (
-                  <Typography variant="body2" sx={{ mb: 1, color: 'var(--text-muted)' }}>
-                    {pkg.description}
-                  </Typography>
-                )}
-                <Typography variant="h5" sx={{ fontWeight: 800, color: 'var(--navy)', mt: 2 }}>
-                  TZS {pkg.price.toLocaleString()}
-                </Typography>
-              </CardContent>
-              <Box sx={{ p: 2, pt: 0 }}>
-                <Button fullWidth variant="contained" onClick={() => handleBuy(pkg)}>
-                  Buy Now
-                </Button>
-              </Box>
-            </Card>
+              {t('pkg.clear')}
+            </Button>
+          </Box>
+        </Collapse>
+      </Reveal>
+
+      <PillTabs
+        value={network}
+        onChange={setNetwork}
+        options={[{ value: 'all', label: t('common.all'), count: counts('all') }, ...NETWORKS.map((n) => ({ value: n.name, label: n.label, count: counts(n.name) }))]}
+      />
+
+      {loading ? (
+        <CardSkeletons count={4} height={160} />
+      ) : error ? (
+        <ErrorBlock message={error} onRetry={() => reload()} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          icon={<Inventory2RoundedIcon />}
+          title={network === 'all' ? t('pkg.none') : t('pkg.noneForNetwork', { network: networkLabel(network) })}
+          message={t('pkg.checkBack')}
+        />
+      ) : (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' }, gap: 2 }}>
+          {list.map((p, i) => (
+            <Reveal key={p.id} index={i}>
+              <PackageCard pkg={p} onBuy={setBuying} discount={discountFor(p.id)} />
+            </Reveal>
           ))}
         </Box>
       )}
 
-      <Dialog
-        open={buyDialogOpen}
-        onClose={() => !submitting && setBuyDialogOpen(false)}
-        PaperProps={{
-          sx: {
-            bgcolor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            backgroundImage: 'none',
-          },
-        }}
-      >
-        <DialogTitle sx={{ color: 'var(--navy)', fontWeight: 700 }}>
-          Confirm Purchase
-        </DialogTitle>
-        <DialogContent>
-          {selectedPackage && (
-            <Box sx={{ mb: 2 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 'bold', color: 'var(--text)' }}>
-                {selectedPackage.name}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                Network: {selectedPackage.network}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                Data: {selectedPackage.dataSize}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                Validity: {selectedPackage.validity}
-              </Typography>
-              <Typography variant="h6" sx={{ mt: 1, color: 'var(--navy)' }}>
-                TZS {selectedPackage.price.toLocaleString()}
-              </Typography>
-            </Box>
-          )}
-          <TextField
-            label="Recipient Name"
-            fullWidth
-            value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
-            sx={{ mb: 2 }}
-          />
-          <TextField
-            label="Recipient Phone"
-            fullWidth
-            value={recipientPhone}
-            onChange={(e) => setRecipientPhone(e.target.value)}
-            placeholder="e.g., 0712345678"
-            helperText="Tanzanian mobile number"
-          />
-          {dialogError && (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              {dialogError}
-            </Alert>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setBuyDialogOpen(false)} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button variant="contained" disabled={submitting} onClick={handleConfirmPurchase}>
-            {submitting ? <CircularProgress size={24} color="inherit" /> : 'Buy Now'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <BuyDialog key={buying?.id ?? 'none'} pkg={buying} open={!!buying} onClose={() => setBuying(null)} />
     </Box>
   );
 }
 
 export default function PackagesPage() {
   return (
-    <Suspense
-      fallback={
-        <Box sx={{ p: 3, textAlign: 'center', bgcolor: 'var(--bg)', minHeight: '100vh' }}>
-          <CircularProgress />
-        </Box>
-      }
-    >
+    <Suspense fallback={<CardSkeletons count={4} height={160} />}>
       <PackagesContent />
     </Suspense>
   );

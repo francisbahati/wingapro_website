@@ -1,155 +1,150 @@
+// app/(auth)/notifications/page.tsx — Notifications (Arifa).
 'use client';
 
-import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  IconButton,
-  Stack,
-  Typography,
-} from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { useRouter } from 'next/navigation';
+import { Box, Button, IconButton, Typography } from '@mui/material';
+import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
+import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
+import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
+import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
+import ShieldRoundedIcon from '@mui/icons-material/ShieldRounded';
+import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import DoneAllRoundedIcon from '@mui/icons-material/DoneAllRounded';
+import { AnimatePresence, motion } from 'framer-motion';
 import apiClient from '@/lib/api/client';
+import { useT } from '@/i18n/LanguageContext';
+import { useApi } from '@/lib/useApi';
+import { timeAgo } from '@/lib/format';
+import type { AppNotification } from '@/lib/types';
+import { CardSkeletons, EmptyState, ErrorBlock, PageHeader } from '@/components/ui/kit';
+import { useFeedback } from '@/components/ui/Feedback';
 
-interface Notification {
-  id: number;
-  title: string;
-  message: string;
-  isRead: boolean;
-  createdAt: string;
+function iconFor(type?: string) {
+  const s = String(type ?? '');
+  if (s.includes('order') || s.includes('purchase') || s.includes('delivery')) return { icon: <ReceiptLongRoundedIcon />, c: '#3B82F6' };
+  if (s.includes('payment') || s.includes('deposit') || s.includes('withdraw') || s.includes('refund') || s.includes('wallet')) return { icon: <PaymentsRoundedIcon />, c: '#10B981' };
+  if (s.includes('ticket') || s.includes('support')) return { icon: <SupportAgentRoundedIcon />, c: '#8B5CF6' };
+  if (s.includes('security')) return { icon: <ShieldRoundedIcon />, c: '#EF4444' };
+  if (s.includes('announcement') || s.includes('promo')) return { icon: <CampaignRoundedIcon />, c: '#F59E0B' };
+  return { icon: <NotificationsRoundedIcon />, c: '#00B4D8' };
 }
 
 export default function NotificationsPage() {
-  const [items, setItems] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const router = useRouter();
+  const { t, locale } = useT();
+  const { toast } = useFeedback();
+  const { data, setData, loading, error, reload } = useApi(async () => (await apiClient.get('/notifications?limit=100')).data?.notifications as AppNotification[]);
+  const items = data ?? [];
+  const unread = items.filter((n) => !n.isRead).length;
 
-  const load = async () => {
-    try {
-      const res = await apiClient.get('/notifications');
-      setItems(res.data.notifications ?? []);
-    } catch (e: any) {
-      setError(e?.response?.data?.message || 'Failed to load notifications');
-    } finally {
-      setLoading(false);
+  const open = async (n: AppNotification) => {
+    if (!n.isRead) {
+      setData(items.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
+      apiClient.put(`/notifications/${n.id}/read`).catch(() => {});
+    }
+    const s = String(n.type ?? '');
+    if (n.relatedOrderId && (s.includes('order') || s.includes('purchase') || s.includes('refund') || s.includes('delivery'))) {
+      router.push(`/orders/${n.relatedOrderId}`);
+    } else if (s.includes('ticket') || s.includes('support')) {
+      router.push('/support');
+    } else if (s.includes('withdraw') || s.includes('deposit') || s.includes('wallet')) {
+      router.push('/wallet');
     }
   };
 
-  useEffect(() => { load(); }, []);
-
-  const markRead = async (id: number) => {
+  const remove = async (n: AppNotification) => {
+    setData(items.filter((x) => x.id !== n.id));
     try {
-      await apiClient.put(`/notifications/${id}/read`);
-      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
-    } catch { /* silent */ }
-  };
-
-  const remove = async (id: number) => {
-    if (!confirm('Delete this notification?')) return;
-    try {
-      await apiClient.delete(`/notifications/${id}`);
-      setItems((prev) => prev.filter((n) => n.id !== id));
-    } catch { /* silent */ }
+      await apiClient.delete(`/notifications/${n.id}`);
+      toast(t('notif.deleted'));
+    } catch {
+      reload(true);
+    }
   };
 
   const markAll = async () => {
-    try {
-      await apiClient.post('/notifications/mark-all-read');
-      setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    } catch { /* silent */ }
+    setData(items.map((x) => ({ ...x, isRead: true })));
+    apiClient.post('/notifications/mark-all-read').catch(() => reload(true));
   };
 
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  const unread = items.filter((n) => !n.isRead).length;
-
   return (
-    <Box sx={{ maxWidth: 800, mx: 'auto' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-        <Typography variant="h4" fontWeight={700} sx={{ color: 'var(--navy)' }}>
-          Notifications
-        </Typography>
-        {unread > 0 && (
-          <Button onClick={markAll} variant="outlined" size="small">
-            Mark all read
-          </Button>
-        )}
-      </Stack>
-
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-      {items.length === 0 ? (
-        <Card
-          sx={{
-            p: 6,
-            textAlign: 'center',
-            bgcolor: 'var(--surface)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <NotificationsIcon sx={{ fontSize: 56, color: 'var(--text-muted)', mb: 2 }} />
-          <Typography sx={{ color: 'var(--text-muted)' }}>No notifications yet.</Typography>
-        </Card>
+    <Box sx={{ maxWidth: 820, mx: 'auto' }}>
+      <PageHeader
+        title={t('notif.title')}
+        subtitle={unread > 0 ? t('notif.unread', { count: unread }) : undefined}
+        action={
+          unread > 0 && (
+            <Button variant="outlined" startIcon={<DoneAllRoundedIcon />} onClick={markAll}>
+              {t('notif.markAll')}
+            </Button>
+          )
+        }
+      />
+      {loading ? (
+        <CardSkeletons count={5} height={82} />
+      ) : error ? (
+        <ErrorBlock message={error} onRetry={() => reload()} />
+      ) : items.length === 0 ? (
+        <EmptyState icon={<NotificationsRoundedIcon />} title={t('notif.none')} message={t('notif.noneDesc')} />
       ) : (
-        <Stack spacing={1.5}>
-          {items.map((n) => (
-            <Card
-              key={n.id}
-              sx={{
-                borderLeft: `4px solid ${n.isRead ? 'var(--border)' : 'var(--navy)'}`,
-                bgcolor: n.isRead ? 'var(--surface)' : 'var(--navy-muted)',
-                border: '1px solid var(--border)',
-                borderLeftWidth: 4,
-              }}
-            >
-              <CardContent>
-                <Stack direction="row" spacing={2} alignItems="flex-start">
-                  <Avatar sx={{ bgcolor: 'var(--navy)', color: '#fff' }}>
-                    <NotificationsIcon fontSize="small" />
-                  </Avatar>
-                  <Box sx={{ flexGrow: 1 }}>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Typography fontWeight={600} sx={{ color: 'var(--navy)' }}>
-                        {n.title}
-                      </Typography>
-                      {!n.isRead && <Chip label="New" size="small" color="primary" />}
-                    </Stack>
-                    <Typography variant="body2" sx={{ mt: 0.5, color: 'var(--text-muted)' }}>
-                      {n.message}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'var(--text-muted)' }}>
-                      {new Date(n.createdAt).toLocaleString()}
-                    </Typography>
-                  </Box>
-                  <Stack>
-                    {!n.isRead && (
-                      <IconButton onClick={() => markRead(n.id)} size="small" color="primary">
-                        <CheckCircleIcon fontSize="small" />
-                      </IconButton>
-                    )}
-                    <IconButton onClick={() => remove(n.id)} size="small" color="error">
-                      <DeleteOutlineIcon fontSize="small" />
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1 }}>
+          <AnimatePresence initial={false}>
+            {items.map((n, i) => {
+              const ic = iconFor(n.type);
+              return (
+                <motion.div
+                  key={n.id}
+                  layout
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 10) * 0.03 } }}
+                  exit={{ opacity: 0, x: -40, height: 0, marginBottom: 0 }}
+                >
+                  <Box
+                    onClick={() => open(n)}
+                    sx={{
+                      display: 'flex',
+                      gap: 1.5,
+                      p: 1.75,
+                      cursor: 'pointer',
+                      borderRadius: '18px',
+                      border: '1px solid var(--border)',
+                      bgcolor: n.isRead ? 'var(--surface)' : 'var(--navy-muted)',
+                      position: 'relative',
+                      transition: 'background-color .2s',
+                      '&:hover': { boxShadow: 'var(--shadow-md)' },
+                    }}
+                  >
+                    <Box sx={{ width: 42, height: 42, borderRadius: '14px', display: 'grid', placeItems: 'center', bgcolor: `${ic.c}1F`, color: ic.c, flexShrink: 0 }}>
+                      {ic.icon}
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Typography sx={{ fontWeight: n.isRead ? 600 : 800, color: 'var(--text)', flex: 1, minWidth: 0 }} noWrap>
+                          {n.title}
+                        </Typography>
+                        {!n.isRead && <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'var(--cyan)', flexShrink: 0 }} />}
+                      </Box>
+                      <Typography sx={{ fontSize: '0.86rem', color: 'var(--text-muted)', mt: 0.25 }}>{n.message}</Typography>
+                      <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-soft)', mt: 0.5 }}>{timeAgo(n.createdAt, locale)}</Typography>
+                    </Box>
+                    <IconButton
+                      size="small"
+                      aria-label={t('common.delete')}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        remove(n);
+                      }}
+                      sx={{ alignSelf: 'flex-start', color: 'var(--text-soft)', '&:hover': { color: 'var(--error)' } }}
+                    >
+                      <DeleteOutlineRoundedIcon fontSize="small" />
                     </IconButton>
-                  </Stack>
-                </Stack>
-              </CardContent>
-            </Card>
-          ))}
-        </Stack>
+                  </Box>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </Box>
       )}
     </Box>
   );

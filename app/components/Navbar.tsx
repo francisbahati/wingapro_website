@@ -25,13 +25,16 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import { useAuth } from '@/context/AuthContext';
 import ThemeToggle from './ThemeToggle';
+import LanguageToggle from './LanguageToggle';
+import { useT } from '@/i18n/LanguageContext';
+import type { MessageKey } from '@/i18n/messages';
 
-const NAV_LINKS = [
-  { label: 'Home',     href: '/' },
-  { label: 'Packages', href: '/plans' },
-  { label: 'About',    href: '/about' },
-  { label: 'Download', href: '/download' },
-  { label: 'Contact',  href: '/contact' },
+const NAV_LINKS: { label: MessageKey; href: string }[] = [
+  { label: 'nav.home',     href: '/' },
+  { label: 'nav.plans',    href: '/plans' },
+  { label: 'nav.about',    href: '/about' },
+  { label: 'nav.download', href: '/download' },
+  { label: 'nav.contact',  href: '/contact' },
 ];
 
 export default function Navbar() {
@@ -40,6 +43,7 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, logout } = useAuth();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -175,7 +179,7 @@ export default function Navbar() {
                       },
                     }}
                   >
-                    {link.label}
+                    {t(link.label)}
                   </Button>
                 );
               })}
@@ -185,14 +189,15 @@ export default function Navbar() {
           {/* ─── Desktop actions ─── */}
           {!isMobile ? (
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+              <LanguageToggle />
               <ThemeToggle />
               {isAuthenticated ? (
                 <>
                   <Button onClick={() => go('/dashboard')} variant="outlined" size="medium">
-                    Dashboard
+                    {t('nav.dashboard')}
                   </Button>
                   <Button onClick={handleLogout} variant="contained" size="medium">
-                    Logout
+                    {t('common.logout')}
                   </Button>
                 </>
               ) : (
@@ -206,7 +211,7 @@ export default function Navbar() {
                       '&:hover': { bgcolor: 'var(--navy-muted)' },
                     }}
                   >
-                    Login
+                    {t('nav.login')}
                   </Button>
                   <Button
                     onClick={() => go('/register')}
@@ -215,7 +220,7 @@ export default function Navbar() {
                     className="btn-shine"
                     sx={{ px: 2.5 }}
                   >
-                    Get Started
+                    {t('nav.getStarted')}
                   </Button>
                 </>
               )}
@@ -223,6 +228,7 @@ export default function Navbar() {
           ) : (
             /* ─── Mobile actions ─── */
             <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
+              <LanguageToggle compact />
               <ThemeToggle size="small" />
               <IconButton
                 onClick={() => setOpen(true)}
@@ -237,7 +243,7 @@ export default function Navbar() {
                     bgcolor: 'var(--cyan-muted)',
                   },
                 }}
-                aria-label="Open menu"
+                aria-label={t('nav.menu')}
               >
                 <MenuRoundedIcon />
               </IconButton>
@@ -307,7 +313,7 @@ export default function Navbar() {
             </Box>
             <IconButton
               onClick={() => setOpen(false)}
-              aria-label="Close menu"
+              aria-label={t('common.close')}
               sx={{
                 border: '1px solid var(--border)',
                 width: 36,
@@ -338,7 +344,7 @@ export default function Navbar() {
                   }}
                 >
                   <ListItemText
-                    primary={link.label}
+                    primary={t(link.label)}
                     primaryTypographyProps={{
                       fontWeight: active ? 700 : 500,
                       fontSize: '0.98rem',
@@ -356,16 +362,16 @@ export default function Navbar() {
             {isAuthenticated ? (
               <>
                 <Button onClick={() => go('/dashboard')} variant="outlined" fullWidth size="large">
-                  Dashboard
+                  {t('nav.dashboard')}
                 </Button>
                 <Button onClick={handleLogout} variant="contained" fullWidth size="large">
-                  Logout
+                  {t('common.logout')}
                 </Button>
               </>
             ) : (
               <>
                 <Button onClick={() => go('/login')} variant="outlined" fullWidth size="large">
-                  Login
+                  {t('nav.login')}
                 </Button>
                 <Button
                   onClick={() => go('/register')}
@@ -374,7 +380,7 @@ export default function Navbar() {
                   size="large"
                   endIcon={<ArrowForwardRoundedIcon />}
                 >
-                  Get Started
+                  {t('nav.getStarted')}
                 </Button>
               </>
             )}

@@ -1,279 +1,237 @@
-// app/(auth)/deposit-withdraw/page.tsx
+// app/(auth)/deposit-withdraw/page.tsx — deposit (STK push + status check) and withdraw.
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  InputAdornment,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from '@mui/material';
-import { AxiosError } from 'axios';
-import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Alert, Box, Button, InputAdornment, TextField, Typography } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import ArrowOutwardRoundedIcon from '@mui/icons-material/ArrowOutwardRounded';
 import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
+import { AnimatePresence, motion } from 'framer-motion';
 import apiClient from '@/lib/api/client';
+import { useAuth } from '@/context/AuthContext';
+import { useT } from '@/i18n/LanguageContext';
+import {
+  apiMessage,
+  isValidPhone,
+  MIN_DEPOSIT,
+  MIN_WITHDRAW,
+  money,
+  newIdempotencyKey,
+  normalizePhone,
+  toNum,
+} from '@/lib/format';
+import { PageHeader, Panel } from '@/components/ui/kit';
+import { PulseRings, Reveal, SuccessCheck } from '@/components/ui/motion';
 
 type Mode = 'deposit' | 'withdraw';
+type Phase = 'form' | 'waiting' | 'done';
 
-const MIN_DEPOSIT = 1000;
-const MIN_WITHDRAW = 25000;
-
-function normalizePhone(value: string): string {
-  let v = value.replace(/\s+/g, '').replace(/-/g, '');
-  if (v.startsWith('+255')) v = '0' + v.slice(4);
-  if (v.startsWith('255') && v.length === 12) v = '0' + v.slice(3);
-  if (v.length === 9 && /^\d+$/.test(v)) v = '0' + v;
-  return v;
-}
-
-function generateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  return `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-export default function DepositWithdrawPage() {
+function Content() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>('deposit');
+  const params = useSearchParams();
+  const { t, locale } = useT();
+  const { user } = useAuth();
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'withdraw' ? 'withdraw' : 'deposit');
   const [amount, setAmount] = useState('');
-  const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [phone, setPhone] = useState(user?.phone ? normalizePhone(user.phone) : '');
+  const [balance, setBalance] = useState(0);
+  const [phase, setPhase] = useState<Phase>('form');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [doneMsg, setDoneMsg] = useState('');
+  const timer = useRef<number | null>(null);
 
-  const isWithdraw = mode === 'withdraw';
-  const minAmount = isWithdraw ? MIN_WITHDRAW : MIN_DEPOSIT;
+  useEffect(() => {
+    apiClient.get('/wallet').then((r) => setBalance(toNum(r.data?.balance))).catch(() => {});
+    return () => {
+      if (timer.current) window.clearInterval(timer.current);
+    };
+  }, []);
 
-  const isValidPhone = (value: string) => /^0[67]\d{8}$/.test(normalizePhone(value));
+  const min = mode === 'withdraw' ? MIN_WITHDRAW : MIN_DEPOSIT;
+  const quick = mode === 'withdraw' ? [25000, 50000, 100000] : [1000, 5000, 10000, 20000];
 
-  const handleModeChange = (_: any, val: Mode | null) => {
-    if (!val) return;
-    setMode(val);
+  const switchMode = (m: Mode) => {
+    setMode(m);
     setError('');
-    setSuccess('');
     setAmount('');
-    setPhone('');
+    setPhase('form');
   };
 
-  const handleSubmit = async () => {
-    const numericAmount = parseFloat(amount);
+  const waitForDeposit = (reference: string) => {
+    let n = 0;
+    timer.current = window.setInterval(async () => {
+      n += 1;
+      if (n > 40) {
+        if (timer.current) window.clearInterval(timer.current);
+        setPhase('form');
+        setError(t('dw.depositTimeout'));
+        return;
+      }
+      try {
+        const r = await apiClient.get(`/payments/${encodeURIComponent(reference)}`);
+        const s = r.data?.transaction?.status;
+        if (s === 'completed') {
+          if (timer.current) window.clearInterval(timer.current);
+          setDoneMsg(t('dw.depositSuccess'));
+          setPhase('done');
+        } else if (s === 'failed') {
+          if (timer.current) window.clearInterval(timer.current);
+          setPhase('form');
+          setError(t('dw.depositFailed', { reason: r.data?.transaction?.failureReason || t('buy.failed') }));
+        }
+      } catch {
+        /* keep trying */
+      }
+    }, 4000);
+  };
 
-    if (!amount || isNaN(numericAmount) || numericAmount <= 0) {
-      setError('Please enter a valid amount');
-      return;
-    }
-    if (numericAmount < minAmount) {
-      setError(
-        `Minimum ${isWithdraw ? 'withdrawal' : 'deposit'} amount is TZS ${minAmount.toLocaleString()}`
-      );
-      return;
-    }
-    if (!phone.trim()) {
-      setError(
-        isWithdraw
-          ? 'Please enter the mobile money number to receive the money'
-          : 'Please enter your mobile money number'
-      );
-      return;
-    }
-    if (!isValidPhone(phone)) {
-      setError('Enter a valid Tanzanian number (e.g. 0712345678)');
-      return;
-    }
-
+  const submit = async () => {
     setError('');
-    setSuccess('');
-    setLoading(true);
+    const n = parseFloat(amount);
+    if (!amount || Number.isNaN(n) || n <= 0) return setError(t('val.amount'));
+    if (n < min) return setError(t('val.minAmount', { min: money(min, locale) }));
+    if (mode === 'withdraw' && n > balance) return setError(t('dw.insufficient'));
+    if (!isValidPhone(phone)) return setError(t('val.phone'));
 
+    setBusy(true);
     try {
-      const normalizedPhone = normalizePhone(phone);
-      const idempotencyKey = generateIdempotencyKey();
-
-      if (isWithdraw) {
-        await apiClient.post('/wallet/withdraw', {
-          amount: numericAmount,
-          phone: normalizedPhone,
-          idempotencyKey,
-        });
-        setSuccess(
-          `Withdrawal of TZS ${numericAmount.toLocaleString()} is being sent to ${normalizedPhone}. ` +
-            `It should arrive within a few minutes.`
-        );
+      const body = { amount: n, phone: normalizePhone(phone), idempotencyKey: newIdempotencyKey(mode) };
+      if (mode === 'withdraw') {
+        await apiClient.post('/wallet/withdraw', body);
+        setDoneMsg(t('dw.withdrawSuccess', { amount: money(n, locale), phone: normalizePhone(phone) }));
+        setPhase('done');
       } else {
-        await apiClient.post('/wallet/deposit', {
-          amount: numericAmount,
-          phone: normalizedPhone,
-          idempotencyKey,
-        });
-        setSuccess(
-          `Deposit initiated. Please approve the payment prompt sent to ${normalizedPhone}.`
-        );
+        const r = await apiClient.post('/wallet/deposit', body);
+        const ref = r.data?.transaction?.reference;
+        setPhase('waiting');
+        if (ref) waitForDeposit(ref);
       }
-
-      setAmount('');
-      setPhone('');
-      setTimeout(() => router.push('/wallet'), 2500);
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        setError(err.response?.data?.message || `Failed to ${mode}`);
-      } else {
-        setError('An unexpected error occurred');
-      }
+    } catch (e) {
+      setError(apiMessage(e, t('common.error'), t('common.networkError')));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 560, mx: 'auto' }}>
-      <Typography
-        variant="h4"
-        sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.02em', color: 'var(--navy)' }}
-      >
-        Deposit & Withdraw
-      </Typography>
-      <Typography variant="body2" sx={{ mb: 4, color: 'var(--text-muted)' }}>
-        {isWithdraw
-          ? `Send money from your WingaPro wallet to your mobile money number (min TZS ${MIN_WITHDRAW.toLocaleString()}).`
-          : `Add funds to your WingaPro wallet via mobile money (min TZS ${MIN_DEPOSIT.toLocaleString()}).`}
-      </Typography>
+    <Box sx={{ maxWidth: 560, mx: 'auto' }}>
+      <PageHeader title={t('dw.title')} subtitle={`${t('wallet.balance')}: TZS ${money(balance, locale)}`} />
 
-      <Card
-        sx={{
-          borderRadius: 4,
-          border: '1px solid var(--border)',
-          overflow: 'hidden',
-          position: 'relative',
-          bgcolor: 'var(--surface)',
-        }}
-      >
-        <Box
-          sx={{
-            height: 4,
-            background: 'linear-gradient(90deg, var(--navy) 0%, var(--cyan) 100%)',
-          }}
-        />
+      <Reveal index={1}>
+        <Box sx={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', p: 0.5, borderRadius: '16px', bgcolor: 'var(--bg-muted)', mb: 2.5 }}>
+          {(['deposit', 'withdraw'] as Mode[]).map((m) => (
+            <Box
+              key={m}
+              component="button"
+              type="button"
+              onClick={() => switchMode(m)}
+              sx={{ position: 'relative', zIndex: 1, border: 0, background: 'transparent', py: 1.25, cursor: 'pointer', fontWeight: 800, color: mode === m ? 'var(--navy)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.75 }}
+            >
+              {mode === m && (
+                <motion.span layoutId="dw-tab" transition={{ type: 'spring', stiffness: 450, damping: 34 }} style={{ position: 'absolute', inset: 0, borderRadius: 12, background: 'var(--surface)', boxShadow: 'var(--shadow-sm)', zIndex: -1 }} />
+              )}
+              {m === 'deposit' ? <AddRoundedIcon fontSize="small" /> : <ArrowOutwardRoundedIcon fontSize="small" />}
+              {m === 'deposit' ? t('wallet.deposit') : t('wallet.withdraw')}
+            </Box>
+          ))}
+        </Box>
+      </Reveal>
 
-        <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-          <ToggleButtonGroup
-            value={mode}
-            exclusive
-            onChange={handleModeChange}
-            fullWidth
-            sx={{ mb: 4 }}
-          >
-            <ToggleButton value="deposit">
-              <Stack direction="row" spacing={1} alignItems="center">
-                <AccountBalanceWalletRoundedIcon fontSize="small" />
-                <span>Deposit</span>
-              </Stack>
-            </ToggleButton>
-            <ToggleButton value="withdraw">
-              <Stack direction="row" spacing={1} alignItems="center">
-                <PhoneIphoneRoundedIcon fontSize="small" />
-                <span>Withdraw</span>
-              </Stack>
-            </ToggleButton>
-          </ToggleButtonGroup>
-
-          <TextField
-            label="Amount"
-            type="number"
-            fullWidth
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder={`Minimum TZS ${minAmount.toLocaleString()}`}
-            InputProps={{
-              startAdornment: <InputAdornment position="start">TZS</InputAdornment>,
-            }}
-            inputProps={{ min: minAmount, step: 100 }}
-            helperText={`Minimum ${isWithdraw ? 'withdrawal' : 'deposit'}: TZS ${minAmount.toLocaleString()}`}
-            sx={{ mb: 3 }}
-          />
-
-          <TextField
-            label={isWithdraw ? 'Phone number to receive money' : 'Mobile money phone number'}
-            fullWidth
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="e.g. 0712345678"
-            helperText={
-              isWithdraw
-                ? 'We will send the money to this number.'
-                : 'You will receive a payment prompt on this number.'
-            }
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <PhoneIphoneRoundedIcon sx={{ color: 'var(--text-muted)', fontSize: 20 }} />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ mb: 3 }}
-          />
-
-          {error && (
-            <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-              {error}
-            </Alert>
-          )}
-          {success && (
-            <Alert severity="success" sx={{ mb: 2, borderRadius: 2 }}>
-              {success}
-            </Alert>
-          )}
-
-          <Button
-            variant="contained"
-            fullWidth
-            size="large"
-            disabled={loading}
-            onClick={handleSubmit}
-            className="btn-shine"
-            sx={{ py: 1.6, fontSize: '1rem' }}
-          >
-            {loading ? (
-              <CircularProgress size={22} color="inherit" />
-            ) : isWithdraw ? (
-              'Request Withdrawal'
-            ) : (
-              'Deposit Now'
+      <Reveal index={2}>
+        <Panel sx={{ p: { xs: 2.5, sm: 3 } }}>
+          <AnimatePresence mode="wait">
+            {phase === 'form' && (
+              <motion.div key={`f-${mode}`} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}>
+                <Typography sx={{ color: 'var(--text-muted)', fontSize: '0.9rem', mb: 2.5 }}>
+                  {mode === 'deposit' ? t('dw.depositDesc', { min: money(MIN_DEPOSIT, locale) }) : t('dw.withdrawDesc', { min: money(MIN_WITHDRAW, locale) })}
+                </Typography>
+                {error && <Alert severity="error" sx={{ mb: 2, borderRadius: '14px' }}>{error}</Alert>}
+                <TextField
+                  fullWidth
+                  label={t('dw.amount')}
+                  type="number"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  sx={{ mb: 1.5 }}
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start">TZS</InputAdornment> }, htmlInput: { min, step: 100 } }}
+                />
+                <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', mb: 1 }}>{t('dw.quick')}</Typography>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2.5 }}>
+                  {quick.map((q) => (
+                    <Box
+                      key={q}
+                      component="button"
+                      type="button"
+                      onClick={() => setAmount(String(q))}
+                      sx={{
+                        border: '1px solid',
+                        borderColor: String(q) === amount ? 'var(--navy)' : 'var(--border)',
+                        bgcolor: String(q) === amount ? 'var(--navy-muted)' : 'var(--surface)',
+                        color: 'var(--text)',
+                        borderRadius: '12px',
+                        px: 1.5,
+                        py: 0.75,
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      {money(q, locale)}
+                    </Box>
+                  ))}
+                </Box>
+                <TextField
+                  fullWidth
+                  label={mode === 'deposit' ? t('dw.phoneDeposit') : t('dw.phoneWithdraw')}
+                  value={phone}
+                  inputMode="tel"
+                  onChange={(e) => setPhone(e.target.value)}
+                  helperText={mode === 'deposit' ? t('dw.depositHint') : t('dw.withdrawHint')}
+                  sx={{ mb: 3 }}
+                  slotProps={{ input: { startAdornment: <InputAdornment position="start"><PhoneIphoneRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
+                />
+                <Button fullWidth size="large" variant="contained" disabled={busy} onClick={submit} className="shine-sweep" sx={{ py: 1.5, fontWeight: 800 }}>
+                  {busy ? t('common.loading') : mode === 'deposit' ? t('dw.depositButton') : t('dw.withdrawButton')}
+                </Button>
+              </motion.div>
             )}
-          </Button>
-        </CardContent>
-      </Card>
-
-      <Box
-        sx={{
-          mt: 3,
-          p: 2.5,
-          borderRadius: 3,
-          bgcolor: 'var(--cyan-muted)',
-          border: '1px solid rgba(0,180,216,0.18)',
-        }}
-      >
-        <Typography variant="body2" sx={{ color: 'var(--navy)', fontWeight: 600, mb: 0.5 }}>
-          {isWithdraw ? 'Withdrawal info' : 'Deposit info'}
-        </Typography>
-        <Typography
-          variant="body2"
-          sx={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-muted)' }}
-        >
-          {isWithdraw
-            ? `Withdrawals are processed within minutes. Minimum: TZS ${MIN_WITHDRAW.toLocaleString()}. Make sure the phone number matches your mobile money account.`
-            : `You will receive a USSD / app prompt from your mobile money provider. Approve it to complete the deposit. Minimum: TZS ${MIN_DEPOSIT.toLocaleString()}.`}
-        </Typography>
-      </Box>
+            {phase === 'waiting' && (
+              <motion.div key="w" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ textAlign: 'center' }}>
+                <Box sx={{ py: 2 }}>
+                  <PulseRings>
+                    <PhoneIphoneRoundedIcon sx={{ fontSize: 36 }} />
+                  </PulseRings>
+                </Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--text)' }}>{t('buy.checkPhone')}</Typography>
+                <Typography sx={{ color: 'var(--text-muted)', mt: 1 }}>{t('dw.depositWaiting')}</Typography>
+              </motion.div>
+            )}
+            {phase === 'done' && (
+              <motion.div key="d" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ textAlign: 'center' }}>
+                <Box sx={{ py: 2 }}>
+                  <SuccessCheck />
+                </Box>
+                <Typography sx={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--text)', mb: 3 }}>{doneMsg}</Typography>
+                <Button fullWidth size="large" variant="contained" onClick={() => router.push('/wallet')}>
+                  {t('wallet.title')}
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Panel>
+      </Reveal>
     </Box>
+  );
+}
+
+export default function DepositWithdrawPage() {
+  const { user } = useAuth();
+  return (
+    <Suspense fallback={null}>
+      {/* remount when the profile arrives so the phone field is pre-filled */}
+      <Content key={user?.id ?? 'guest'} />
+    </Suspense>
   );
 }

@@ -3,252 +3,91 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Container,
-  Typography,
-} from '@mui/material';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
+import { Box, Button, Container, Typography } from '@mui/material';
 import SecurityRoundedIcon from '@mui/icons-material/SecurityRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import { useT } from '@/i18n/LanguageContext';
+import type { MessageKey } from '@/i18n/messages';
+import { InView } from '@/components/ui/motion';
 
-const VALUES = [
-  {
-    icon: <SecurityRoundedIcon />,
-    title: 'Secure Transactions',
-    desc: 'Every payment is encrypted and processed safely.',
-  },
-  {
-    icon: <BoltRoundedIcon />,
-    title: 'Instant Delivery',
-    desc: 'Data is sent to your phone immediately after payment.',
-  },
-  {
-    icon: <SupportAgentRoundedIcon />,
-    title: '24/7 Support',
-    desc: 'Our team is available to help you any time of day.',
-  },
+const VALUES: { icon: React.ReactNode; t: MessageKey; d: MessageKey }[] = [
+  { icon: <SecurityRoundedIcon />, t: 'about.v1t', d: 'about.v1d' },
+  { icon: <BoltRoundedIcon />, t: 'about.v2t', d: 'about.v2d' },
+  { icon: <SupportAgentRoundedIcon />, t: 'about.v3t', d: 'about.v3d' },
 ];
 
 export default function AboutPage() {
   const router = useRouter();
+  const { t } = useT();
 
   return (
-    <Box sx={{ bgcolor: 'var(--bg)', minHeight: '100vh' }}>
+    <Box sx={{ bgcolor: 'var(--bg)', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Navbar />
 
-      {/* HERO */}
-      <Box
-        sx={{
-          position: 'relative',
-          overflow: 'hidden',
-          pt: { xs: 8, md: 12 },
-          pb: { xs: 8, md: 12 },
-          background:
-            'radial-gradient(ellipse at 90% 20%, rgba(0,180,216,0.08) 0%, transparent 55%), ' +
-            'radial-gradient(ellipse at 10% 90%, rgba(10,46,92,0.06) 0%, transparent 50%), ' +
-            'var(--hero-base)',
-        }}
-      >
+      <Box sx={{ position: 'relative', overflow: 'hidden', py: { xs: 8, md: 12 } }} className="bg-glow-cyan">
         <Container maxWidth="lg">
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: '1.05fr 0.95fr' },
-              gap: { xs: 6, md: 8 },
-              alignItems: 'center',
-            }}
-          >
-            <Box>
-              <Typography
-                component="h1"
-                sx={{
-                  fontSize: { xs: '2.2rem', md: '3.2rem' },
-                  fontWeight: 800,
-                  color: 'var(--navy)',
-                  letterSpacing: '-0.025em',
-                  lineHeight: 1.08,
-                  mb: 2,
-                }}
-              >
-                About{' '}
-                <Box component="span" sx={{ color: 'var(--cyan)' }}>
-                  WingaPro
-                </Box>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.05fr 0.95fr' }, gap: { xs: 6, md: 8 }, alignItems: 'center' }}>
+            <InView>
+              <Typography component="h1" sx={{ fontSize: { xs: '2.3rem', md: '3.2rem' }, fontWeight: 800, color: 'var(--navy)', letterSpacing: '-0.025em', mb: 2.5 }}>
+                {t('about.title')} <Box component="span" className="gradient-text">WingaPro</Box>
               </Typography>
-              <Typography
-                sx={{
-                  fontSize: { xs: '1rem', md: '1.125rem' },
-                  color: 'var(--text-muted)',
-                  mb: 4,
-                  maxWidth: 560,
-                  lineHeight: 1.65,
-                }}
-              >
-                WingaPro is a modern digital platform dedicated to providing fast,
-                affordable internet packages and quality networking devices.
-              </Typography>
-              <Typography sx={{ color: 'var(--text-muted)', mb: 4, maxWidth: 560, lineHeight: 1.65 }}>
-                Our mission is to simplify how you buy data and hardware. With just
-                a few clicks, you can choose a plan, order a router, and get
-                started.
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                <Button
-                  onClick={() => router.push('/plans')}
-                  variant="contained"
-                  size="large"
-                  endIcon={<ArrowForwardRoundedIcon />}
-                  className="btn-shine"
-                >
-                  Browse Packages
+              <Typography sx={{ fontSize: { xs: '1rem', md: '1.12rem' }, color: 'var(--text-muted)', mb: 2, maxWidth: 560 }}>{t('about.p1')}</Typography>
+              <Typography sx={{ color: 'var(--text-muted)', mb: 4, maxWidth: 560 }}>{t('about.p2')}</Typography>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                <Button onClick={() => router.push('/plans')} variant="contained" size="large" endIcon={<ArrowForwardRoundedIcon />} className="btn-shine">
+                  {t('home.ctaPlans')}
                 </Button>
-                <Button
-                  onClick={() => router.push('/contact')}
-                  variant="outlined"
-                  size="large"
-                >
-                  Contact Us
+                <Button onClick={() => router.push('/contact')} variant="outlined" size="large">
+                  {t('nav.contact')}
                 </Button>
               </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <Box className="animate-float" sx={{ maxWidth: { xs: 320, md: 420 }, width: '100%' }}>
-                <Image
-                  src="/images/buckete.webp"
-                  alt="WingaPro"
-                  width={900}
-                  height={900}
-                  priority
-                  style={{
-                    width: '100%',
-                    height: 'auto',
-                    filter: 'drop-shadow(0 30px 60px rgba(10,46,92,0.18))',
-                  }}
-                />
+            </InView>
+            <InView index={1}>
+              <Box className="animate-float" sx={{ maxWidth: { xs: 320, md: 420 }, mx: 'auto' }}>
+                <Image src="/images/buckete.webp" alt="WingaPro" width={900} height={900} priority style={{ width: '100%', height: 'auto', filter: 'drop-shadow(0 30px 60px rgba(10,46,92,0.18))' }} />
               </Box>
-            </Box>
+            </InView>
           </Box>
         </Container>
       </Box>
 
-      {/* VALUES */}
       <Box sx={{ bgcolor: 'var(--bg-soft)', py: { xs: 8, md: 10 } }}>
         <Container maxWidth="lg">
-          <Typography
-            component="h2"
-            align="center"
-            sx={{ mb: 6, color: 'var(--navy)', fontWeight: 800 }}
-          >
-            What We Stand For
-          </Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
-              gap: 3,
-            }}
-          >
-            {VALUES.map((v) => (
-              <Card
-                key={v.title}
-                className="lift"
-                sx={{
-                  textAlign: 'center',
-                  p: 2,
-                  bgcolor: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                <CardContent>
-                  <Box
-                    sx={{
-                      width: 64,
-                      height: 64,
-                      borderRadius: '50%',
-                      bgcolor: 'var(--navy-muted)',
-                      color: 'var(--navy)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      mx: 'auto',
-                      mb: 2,
-                    }}
-                  >
-                    <Box sx={{ fontSize: 32, display: 'flex' }}>{v.icon}</Box>
+          <InView>
+            <Typography component="h2" align="center" sx={{ fontSize: { xs: "1.75rem", md: "2.4rem" }, letterSpacing: "-0.02em", lineHeight: 1.15, mb: 6, color: 'var(--navy)', fontWeight: 800 }}>{t('about.values')}</Typography>
+          </InView>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 3 }}>
+            {VALUES.map((v, i) => (
+              <InView key={v.t} index={i}>
+                <Box className="lift" sx={{ textAlign: 'center', p: 4, borderRadius: '26px', bgcolor: 'var(--surface)', border: '1px solid var(--border)', height: '100%' }}>
+                  <Box sx={{ width: 64, height: 64, borderRadius: '20px', mx: 'auto', mb: 2, display: 'grid', placeItems: 'center', color: '#fff', background: 'linear-gradient(135deg, var(--navy), var(--cyan))', boxShadow: 'var(--shadow-cyan)', '& svg': { fontSize: 30 } }}>
+                    {v.icon}
                   </Box>
-                  <Typography
-                    sx={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--navy)', mb: 1 }}
-                  >
-                    {v.title}
-                  </Typography>
-                  <Typography sx={{ color: 'var(--text-muted)', lineHeight: 1.65 }}>
-                    {v.desc}
-                  </Typography>
-                </CardContent>
-              </Card>
+                  <Typography sx={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text)', mb: 1 }}>{t(v.t)}</Typography>
+                  <Typography sx={{ color: 'var(--text-muted)' }}>{t(v.d)}</Typography>
+                </Box>
+              </InView>
             ))}
           </Box>
         </Container>
       </Box>
 
-      {/* CTA */}
-      <Box
-        sx={{
-          py: { xs: 8, md: 10 },
-          background: `linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%)`,
-          color: '#fff',
-        }}
-      >
-        <Container maxWidth="md" sx={{ textAlign: 'center' }}>
-          <Typography
-            component="h2"
-            sx={{
-              fontSize: { xs: '1.8rem', md: '2.4rem' },
-              fontWeight: 800,
-              color: '#fff',
-              mb: 2,
-            }}
-          >
-            Ready to get connected?
-          </Typography>
-          <Typography sx={{ color: 'rgba(255,255,255,0.75)', mb: 4, maxWidth: 560, mx: 'auto' }}>
-            Join thousands of Tanzanians who trust WingaPro for their data needs.
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Button
-              onClick={() => router.push('/register')}
-              variant="contained"
-              size="large"
-              sx={{
-                bgcolor: '#fff',
-                color: 'var(--navy-deep)',
-                '&:hover': { bgcolor: '#F1F5F9' },
-              }}
-            >
-              Create Account
-            </Button>
-            <Button
-              onClick={() => router.push('/plans')}
-              variant="outlined"
-              size="large"
-              sx={{
-                color: '#fff',
-                borderColor: 'rgba(255,255,255,0.35)',
-                '&:hover': { borderColor: '#fff' },
-              }}
-            >
-              View Packages
-            </Button>
-          </Box>
-        </Container>
+      <Box sx={{ px: 2, py: { xs: 8, md: 10 } }}>
+        <InView>
+          <Container maxWidth="lg" className="hero-card" sx={{ py: { xs: 6, md: 8 }, textAlign: 'center' }}>
+            <Box sx={{ position: 'relative', zIndex: 1 }}>
+              <Typography component="h2" sx={{ fontSize: { xs: "1.75rem", md: "2.4rem" }, letterSpacing: "-0.02em", lineHeight: 1.15, color: '#fff !important', fontWeight: 800, mb: 1.5 }}>{t('home.ctaTitle')}</Typography>
+              <Typography sx={{ color: 'rgba(255,255,255,0.8)', mb: 4, maxWidth: 560, mx: 'auto' }}>{t('home.ctaDesc')}</Typography>
+              <Button size="large" onClick={() => router.push('/register')} sx={{ bgcolor: '#fff !important', color: '#061B38', px: 3.5, fontWeight: 800 }}>
+                {t('home.cta')}
+              </Button>
+            </Box>
+          </Container>
+        </InView>
       </Box>
 
       <Footer />

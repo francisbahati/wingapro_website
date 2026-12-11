@@ -1,42 +1,42 @@
-// app/forgot-password/page.tsx
+// app/forgot-password/page.tsx — no OTP: the customer sends a recovery request
+// and the technical team calls them with a temporary password.
 'use client';
 
 import { useState } from 'react';
-import {
-  Box,
-  Card,
-  CardContent,
-  TextField,
-  Button,
-  Typography,
-  Alert,
-  CircularProgress,
-} from '@mui/material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AxiosError } from 'axios';
+import { Alert, Box, Button, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
+import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
+import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
+import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
+import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import apiClient from '@/lib/api/client';
+import { useT } from '@/i18n/LanguageContext';
+import { apiMessage, isValidEmail, isValidPhone, normalizePhone, OFFICE_PHONE } from '@/lib/format';
+import AuthShell from '@/components/AuthShell';
+import { SuccessCheck } from '@/components/ui/motion';
 
 export default function ForgotPasswordPage() {
-  const router = useRouter();
+  const { t } = useT();
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!isValidEmail(email)) return setError(t('val.email'));
+    if (phone && !isValidPhone(phone)) return setError(t('val.phone'));
     setLoading(true);
     try {
-      await apiClient.post('/auth/forgot-password', { email });
+      const parts = [message.trim() || t('auth.forgotMessageHint').replace(/^(mf\.|e\.g\.)\s*/i, '')];
+      if (phone) parts.push(`Simu / Phone: ${normalizePhone(phone)}`);
+      await apiClient.post('/auth/recovery', { email: email.trim(), message: parts.join(' — ') });
       setSent(true);
     } catch (err) {
-      if (err instanceof AxiosError) {
-        setError(err.response?.data?.message || 'Failed to send OTP');
-      } else {
-        setError('An unexpected error occurred');
-      }
+      setError(apiMessage(err, t('common.error'), t('common.networkError')));
     } finally {
       setLoading(false);
     }
@@ -44,102 +44,67 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <Box
-        sx={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          bgcolor: 'var(--bg)',
-          p: 2,
-        }}
-      >
-        <Card
-          sx={{
-            maxWidth: 420,
-            width: '100%',
-            bgcolor: 'var(--surface)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <CardContent sx={{ p: 4, textAlign: 'center' }}>
-            <Typography variant="h5" sx={{ mb: 2, color: 'var(--navy)', fontWeight: 700 }}>
-              Check Your Email
-            </Typography>
-            <Typography variant="body2" sx={{ mb: 3, color: 'var(--text-muted)' }}>
-              We&apos;ve sent a password reset OTP to <strong>{email}</strong>. Please enter it
-              on the reset page.
-            </Typography>
-            <Button
-              variant="contained"
-              onClick={() => router.push('/reset-password')}
-            >
-              Go to Reset Password
-            </Button>
-          </CardContent>
-        </Card>
-      </Box>
+      <AuthShell icon={<KeyRoundedIcon />} title={t('auth.forgotSentTitle')}>
+        <Box sx={{ textAlign: 'center' }}>
+          <SuccessCheck />
+          <Typography sx={{ color: 'var(--text-muted)', mt: 2.5, mb: 3 }}>{t('auth.forgotSentDesc')}</Typography>
+          <Button href={`tel:${OFFICE_PHONE}`} variant="outlined" startIcon={<CallRoundedIcon />} fullWidth sx={{ mb: 1.25 }}>
+            {t('auth.forgotCall', { phone: OFFICE_PHONE })}
+          </Button>
+          <Button component={Link} href="/login" variant="contained" fullWidth size="large">
+            {t('auth.backToLogin')}
+          </Button>
+        </Box>
+      </AuthShell>
     );
   }
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: 'var(--bg)',
-        p: 2,
-      }}
-    >
-      <Card
-        sx={{
-          maxWidth: 420,
-          width: '100%',
-          bgcolor: 'var(--surface)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <CardContent sx={{ p: 4 }}>
-          <Typography
-            variant="h5"
-            sx={{ mb: 3, textAlign: 'center', fontWeight: 'bold', color: 'var(--navy)' }}
-          >
-            Forgot Password
-          </Typography>
-          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          <form onSubmit={handleSubmit}>
-            <TextField
-              fullWidth
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              sx={{ mb: 3 }}
-            />
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              disabled={loading}
-              sx={{ py: 1.5 }}
-            >
-              {loading ? <CircularProgress size={24} color="inherit" /> : 'Send OTP'}
-            </Button>
-          </form>
-          <Typography variant="body2" sx={{ mt: 2, textAlign: 'center', color: 'var(--text-muted)' }}>
-            Remember your password?{' '}
-            <Link
-              href="/login"
-              style={{ color: 'var(--cyan)', fontWeight: 600, textDecoration: 'none' }}
-            >
-              Login
-            </Link>
-          </Typography>
-        </CardContent>
-      </Card>
-    </Box>
+    <AuthShell icon={<KeyRoundedIcon />} title={t('auth.forgotTitle')} subtitle={t('auth.forgotDesc')}>
+      {error && <Alert severity="error" sx={{ mb: 2, borderRadius: '14px' }}>{error}</Alert>}
+      <Box component="form" onSubmit={submit} noValidate>
+        <TextField
+          fullWidth
+          label={t('auth.forgotEmail')}
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          sx={{ mb: 2 }}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><EmailRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
+        />
+        <TextField
+          fullWidth
+          label={`${t('auth.forgotPhone')} ${t('common.optional')}`}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          inputMode="tel"
+          placeholder="0712345678"
+          sx={{ mb: 2 }}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><PhoneIphoneRoundedIcon sx={{ color: 'var(--text-soft)' }} /></InputAdornment> } }}
+        />
+        <TextField
+          fullWidth
+          multiline
+          minRows={2}
+          label={`${t('auth.forgotMessage')} ${t('common.optional')}`}
+          placeholder={t('auth.forgotMessageHint')}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          sx={{ mb: 2.5 }}
+        />
+        <Button type="submit" fullWidth variant="contained" size="large" disabled={loading} sx={{ py: 1.5, fontWeight: 800 }}>
+          {loading ? <CircularProgress size={22} color="inherit" /> : t('auth.forgotButton')}
+        </Button>
+      </Box>
+      <Typography sx={{ textAlign: 'center', mt: 2.5, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+        {t('auth.forgotCall', { phone: OFFICE_PHONE })}
+      </Typography>
+      <Typography sx={{ textAlign: 'center', mt: 1.5 }}>
+        <Link href="/login" className="link-accent">
+          {t('auth.backToLogin')}
+        </Link>
+      </Typography>
+    </AuthShell>
   );
 }

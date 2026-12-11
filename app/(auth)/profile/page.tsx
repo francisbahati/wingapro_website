@@ -1,346 +1,233 @@
-// app/(auth)/profile/page.tsx
+// app/(auth)/profile/page.tsx — My profile (Wasifu Wangu).
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-  Box,
-  Card,
-  Typography,
-  Avatar,
-  TextField,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  IconButton,
-  InputAdornment,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Divider,
-  CircularProgress,
-  Alert,
-  Skeleton,
-} from '@mui/material';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import apiClient from '@/lib/api/client';
-import { AxiosError } from 'axios';
-import LockIcon from '@mui/icons-material/Lock';
-import ShareIcon from '@mui/icons-material/Share';
-import SettingsIcon from '@mui/icons-material/Settings';
-import LogoutIcon from '@mui/icons-material/Logout';
+import { Avatar, Box, Button, Dialog, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
+import EditRoundedIcon from '@mui/icons-material/EditRounded';
+import LockRoundedIcon from '@mui/icons-material/LockRounded';
+import CardGiftcardRoundedIcon from '@mui/icons-material/CardGiftcardRounded';
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
 import DeleteForeverRoundedIcon from '@mui/icons-material/DeleteForeverRounded';
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
+import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import ShareRoundedIcon from '@mui/icons-material/ShareRounded';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-
-interface Profile {
-  username: string;
-  email: string;
-  phone: string;
-  role?: string;
-  referral_code: string;
-  Branch?: { name: string };
-}
-
-const isValidPassword = (p: string) =>
-  /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{8,}$/.test(p);
+import EmailRoundedIcon from '@mui/icons-material/EmailRounded';
+import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
+import apiClient from '@/lib/api/client';
+import { useAuth } from '@/context/AuthContext';
+import { useT } from '@/i18n/LanguageContext';
+import { apiMessage, fmtDate, initials, isValidPassword, isValidPhone, normalizePhone } from '@/lib/format';
+import { Reveal } from '@/components/ui/motion';
+import { useFeedback } from '@/components/ui/Feedback';
+import MenuList from '@/components/app/MenuList';
 
 export default function ProfilePage() {
-  const { logout, user } = useAuth();
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [passwordDialog, setPasswordDialog] = useState(false);
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showOld, setShowOld] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
-  const [loggingOut, setLoggingOut] = useState(false);
+  const { t, locale } = useT();
+  const { toast, confirm } = useFeedback();
+  const { user, logout, refreshProfile } = useAuth();
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await apiClient.get('/users/profile');
-        setProfile(res.data.user);
-      } catch (err) {
-        if (err instanceof AxiosError) {
-          setError(err.response?.data?.message || 'Failed to load profile');
-        } else {
-          setError('An unexpected error occurred');
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProfile();
-  }, []);
+  const [editOpen, setEditOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [username, setUsername] = useState('');
+  const [phone, setPhone] = useState('');
+  const [oldPw, setOldPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
 
-  const handleChangePassword = async () => {
-    setPasswordError('');
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
-      return;
-    }
-    if (!isValidPassword(newPassword)) {
-      setPasswordError(
-        'Password must be at least 8 characters with at least one letter and one number'
-      );
-      return;
-    }
-    setChangingPassword(true);
+  const referral = user?.referral_code || '';
+  const createdAt = (user as { createdAt?: string } | null)?.createdAt;
+
+  const openEdit = () => {
+    setUsername(user?.username ?? '');
+    setPhone(user?.phone ? normalizePhone(user.phone) : '');
+    setErr('');
+    setEditOpen(true);
+  };
+
+  const saveProfile = async () => {
+    setErr('');
+    if (!username.trim()) return setErr(t('val.required'));
+    if (phone && !isValidPhone(phone)) return setErr(t('val.phone'));
+    setBusy(true);
     try {
-      await apiClient.post('/users/change-password', { oldPassword, newPassword });
-      alert('Password changed successfully!');
-      setPasswordDialog(false);
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordError('');
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        setPasswordError(err.response?.data?.message || 'Failed to change password');
-      } else {
-        setPasswordError('An unexpected error occurred');
-      }
+      await apiClient.put('/users/profile', { username: username.trim(), phone: phone ? normalizePhone(phone) : null });
+      await refreshProfile();
+      toast(t('profile.updated'));
+      setEditOpen(false);
+    } catch (e) {
+      setErr(apiMessage(e, t('common.error'), t('common.networkError')));
     } finally {
-      setChangingPassword(false);
+      setBusy(false);
     }
   };
 
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    await logout();
-    router.push('/login');
+  const savePassword = async () => {
+    setErr('');
+    if (!oldPw) return setErr(t('val.required'));
+    if (!isValidPassword(newPw)) return setErr(t('val.password'));
+    if (newPw !== confirmPw) return setErr(t('val.passwordMatch'));
+    setBusy(true);
+    try {
+      await apiClient.post('/users/change-password', { oldPassword: oldPw, newPassword: newPw });
+      toast(t('profile.passwordChanged'));
+      setPwOpen(false);
+      setOldPw('');
+      setNewPw('');
+      setConfirmPw('');
+    } catch (e) {
+      setErr(apiMessage(e, t('common.error'), t('common.networkError')));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (loading) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <Skeleton variant="circular" width={80} height={80} sx={{ mx: 'auto', mb: 2 }} />
-        <Skeleton variant="text" width="60%" sx={{ mx: 'auto' }} />
-        <Skeleton variant="text" width="40%" sx={{ mx: 'auto' }} />
-        <Skeleton variant="rectangular" height={60} sx={{ mt: 3 }} />
-        <Skeleton variant="rectangular" height={60} sx={{ mt: 2 }} />
-      </Box>
-    );
-  }
+  const copyReferral = async () => {
+    if (!referral) return toast(t('profile.noReferral'), 'info');
+    try {
+      await navigator.clipboard.writeText(referral);
+      toast(t('common.copied'));
+    } catch {
+      toast(referral, 'info');
+    }
+  };
 
-  if (error) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <Alert severity="error">{error}</Alert>
-        <Button variant="contained" onClick={() => window.location.reload()} sx={{ mt: 2 }}>
-          Retry
-        </Button>
-      </Box>
-    );
-  }
+  const shareReferral = async () => {
+    if (!referral) return toast(t('profile.noReferral'), 'info');
+    const text = `WingaPro — ${t('profile.referral')}: ${referral}\n${window.location.origin}/register`;
+    if (navigator.share) {
+      navigator.share({ title: 'WingaPro', text }).catch(() => {});
+    } else {
+      copyReferral();
+    }
+  };
 
-  const username = profile?.username || 'User';
-  const email = profile?.email || '';
-  const phone = profile?.phone || '';
-  const referralCode = profile?.referral_code || 'N/A';
-  const branch = profile?.Branch?.name || '';
-  const role = profile?.role || user?.role || 'customer';
-  const canSelfDelete = role === 'customer' || role === 'seller';
+  const exportData = async () => {
+    try {
+      const r = await apiClient.get('/users/export-my-data');
+      const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wingapro-${user?.username ?? 'data'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(t('profile.exported'));
+    } catch (e) {
+      toast(apiMessage(e, t('common.error')), 'error');
+    }
+  };
+
+  const doLogout = async () => {
+    const ok = await confirm({ title: t('common.logout'), message: t('common.logoutConfirm'), confirmLabel: t('common.logout'), destructive: true });
+    if (ok) await logout();
+  };
+
+  const pwAdornment = (
+    <InputAdornment position="end">
+      <IconButton onClick={() => setShow((s) => !s)} edge="end" aria-label={t('auth.showPassword')}>
+        {show ? <VisibilityOff /> : <Visibility />}
+      </IconButton>
+    </InputAdornment>
+  );
 
   return (
-    <Box sx={{ p: 3, maxWidth: 600, mx: 'auto' }}>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 3, color: 'var(--navy)' }}>
-        My Profile
-      </Typography>
+    <Box sx={{ maxWidth: 680, mx: 'auto' }}>
+      <Reveal>
+        <Box className="hero-card" sx={{ p: 3, mb: 3, textAlign: 'center' }}>
+          <Box sx={{ position: 'relative', zIndex: 1 }}>
+            <Avatar sx={{ width: 86, height: 86, mx: 'auto', mb: 1.5, fontSize: 34, fontWeight: 800, bgcolor: '#fff', color: 'var(--navy-deep)', boxShadow: '0 10px 30px rgba(0,0,0,0.25)' }}>
+              {initials(user?.username)}
+            </Avatar>
+            <Typography sx={{ fontWeight: 800, fontSize: '1.4rem', color: '#fff' }}>{user?.username}</Typography>
+            <Typography sx={{ opacity: 0.85, fontSize: '0.9rem' }}>{t('profile.role')}</Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mt: 1.5, flexWrap: 'wrap', opacity: 0.9, fontSize: '0.85rem' }}>
+              {user?.email && (
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                  <EmailRoundedIcon sx={{ fontSize: 16 }} /> {user.email}
+                </Box>
+              )}
+              {user?.phone && (
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                  <PhoneIphoneRoundedIcon sx={{ fontSize: 16 }} /> {user.phone}
+                </Box>
+              )}
+            </Box>
+            {createdAt && <Typography sx={{ opacity: 0.7, fontSize: '0.78rem', mt: 1 }}>{t('profile.member', { date: fmtDate(createdAt, locale, false) })}</Typography>}
+          </Box>
+        </Box>
+      </Reveal>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 4 }}>
-        <Avatar
-          sx={{ width: 80, height: 80, bgcolor: 'var(--navy)', color: '#fff', fontSize: 32 }}
-        >
-          {username.charAt(0).toUpperCase()}
-        </Avatar>
-        <Typography variant="h5" sx={{ fontWeight: 'bold', mt: 1, color: 'var(--navy)' }}>
-          {username}
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-          {email}
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-          {phone}
-        </Typography>
-        {branch && (
-          <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-            Branch: {branch}
-          </Typography>
-        )}
-        <Typography
-          variant="body2"
-          sx={{ color: 'var(--text-muted)', textTransform: 'capitalize' }}
-        >
-          Role: {role}
-        </Typography>
-      </Box>
+      <Reveal index={1}>
+        <Box sx={{ p: 2, mb: 2.5, borderRadius: '20px', border: '1px dashed var(--cyan)', bgcolor: 'var(--cyan-muted)', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <CardGiftcardRoundedIcon sx={{ color: 'var(--cyan-deep)' }} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>{t('profile.referral')}</Typography>
+            <Typography sx={{ fontWeight: 800, letterSpacing: '0.12em', color: 'var(--text)', fontSize: '1.1rem' }}>{referral || '—'}</Typography>
+          </Box>
+          <IconButton onClick={copyReferral} aria-label={t('common.copy')}><ContentCopyRoundedIcon /></IconButton>
+          <IconButton onClick={shareReferral} aria-label={t('common.share')}><ShareRoundedIcon /></IconButton>
+        </Box>
+      </Reveal>
 
-      <Card
-        sx={{
-          mb: 2,
-          borderRadius: 3,
-          bgcolor: 'var(--surface)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <List>
-          <ListItemButton onClick={() => setPasswordDialog(true)}>
-            <ListItemIcon>
-              <LockIcon sx={{ color: 'var(--navy)' }} />
-            </ListItemIcon>
-            <ListItemText primary="Change Password" />
-          </ListItemButton>
-          <Divider sx={{ borderColor: 'var(--border)' }} />
-          <ListItemButton
-            onClick={() => {
-              if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                navigator.clipboard.writeText(referralCode);
-              }
-              alert(`Referral code: ${referralCode}`);
-            }}
-          >
-            <ListItemIcon>
-              <ShareIcon sx={{ color: 'var(--navy)' }} />
-            </ListItemIcon>
-            <ListItemText primary="Referral Code" secondary={referralCode} />
-          </ListItemButton>
-          <Divider sx={{ borderColor: 'var(--border)' }} />
-          <ListItemButton onClick={() => router.push('/settings')}>
-            <ListItemIcon>
-              <SettingsIcon sx={{ color: 'var(--navy)' }} />
-            </ListItemIcon>
-            <ListItemText primary="Settings" />
-          </ListItemButton>
+      <Reveal index={2}>
+        <MenuList
+          title={t('profile.account')}
+          rows={[
+            { icon: <EditRoundedIcon />, label: t('profile.edit'), onClick: openEdit },
+            { icon: <LockRoundedIcon />, label: t('profile.changePassword'), onClick: () => { setErr(''); setPwOpen(true); } },
+            { icon: <SettingsRoundedIcon />, label: t('nav.settings'), onClick: () => router.push('/settings') },
+          ]}
+        />
+      </Reveal>
+      <Reveal index={3}>
+        <MenuList
+          title={t('profile.privacy')}
+          rows={[
+            { icon: <DownloadRoundedIcon />, label: t('profile.export'), value: 'JSON', onClick: exportData },
+            { icon: <DeleteForeverRoundedIcon />, label: t('profile.deleteAccount'), danger: true, onClick: () => router.push('/delete-account') },
+          ]}
+        />
+      </Reveal>
+      <Reveal index={4}>
+        <MenuList rows={[{ icon: <LogoutRoundedIcon />, label: t('common.logout'), danger: true, onClick: doLogout }]} />
+      </Reveal>
 
-          {/* ✅ Google Play Account Deletion */}
-          {canSelfDelete && (
-            <>
-              <Divider sx={{ borderColor: 'var(--border)' }} />
-              <ListItemButton onClick={() => router.push('/delete-account')}>
-                <ListItemIcon>
-                  <DeleteForeverRoundedIcon color="error" />
-                </ListItemIcon>
-                <ListItemText
-                  primary="Delete Account"
-                  slotProps={{ primary: { sx: { color: 'error.main', fontWeight: 600 } } }}
-                />
-              </ListItemButton>
-            </>
-          )}
+      {/* Edit profile */}
+      <Dialog open={editOpen} onClose={() => !busy && setEditOpen(false)} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { borderRadius: '24px' } } }}>
+        <Box sx={{ p: 3 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--text)', mb: 2 }}>{t('profile.edit')}</Typography>
+          {err && <Typography sx={{ color: 'var(--error)', fontSize: '0.85rem', mb: 1.5 }}>{err}</Typography>}
+          <TextField fullWidth label={t('auth.username')} value={username} onChange={(e) => setUsername(e.target.value)} sx={{ mb: 2 }} />
+          <TextField fullWidth label={t('auth.phone')} value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" sx={{ mb: 2 }} />
+          <TextField fullWidth label={t('auth.email')} value={user?.email ?? ''} disabled helperText={t('profile.emailLocked')} sx={{ mb: 3 }} />
+          <Box sx={{ display: 'flex', gap: 1.5 }}>
+            <Button fullWidth variant="outlined" onClick={() => setEditOpen(false)} disabled={busy}>{t('common.cancel')}</Button>
+            <Button fullWidth variant="contained" onClick={saveProfile} disabled={busy}>{t('common.save')}</Button>
+          </Box>
+        </Box>
+      </Dialog>
 
-          <Divider sx={{ borderColor: 'var(--border)' }} />
-          <ListItemButton onClick={handleLogout} disabled={loggingOut}>
-            <ListItemIcon>
-              <LogoutIcon color="error" />
-            </ListItemIcon>
-            <ListItemText primary="Logout" sx={{ color: 'error.main' }} />
-            {loggingOut && <CircularProgress size={20} />}
-          </ListItemButton>
-        </List>
-      </Card>
-
-      <Dialog
-        open={passwordDialog}
-        onClose={() => !changingPassword && setPasswordDialog(false)}
-        PaperProps={{
-          sx: {
-            bgcolor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            backgroundImage: 'none',
-          },
-        }}
-      >
-        <DialogTitle sx={{ color: 'var(--navy)', fontWeight: 700 }}>
-          Change Password
-        </DialogTitle>
-        <DialogContent>
-          <TextField
-            label="Current Password"
-            type={showOld ? 'text' : 'password'}
-            fullWidth
-            margin="dense"
-            value={oldPassword}
-            onChange={(e) => setOldPassword(e.target.value)}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton onClick={() => setShowOld(!showOld)}>
-                      {showOld ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <TextField
-            label="New Password"
-            type={showNew ? 'text' : 'password'}
-            fullWidth
-            margin="dense"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            helperText="Min 8 chars, at least one letter and one number"
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton onClick={() => setShowNew(!showNew)}>
-                      {showNew ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <TextField
-            label="Confirm New Password"
-            type={showConfirm ? 'text' : 'password'}
-            fullWidth
-            margin="dense"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton onClick={() => setShowConfirm(!showConfirm)}>
-                      {showConfirm ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          {passwordError && (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              {passwordError}
-            </Alert>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPasswordDialog(false)} disabled={changingPassword}>
-            Cancel
-          </Button>
-          <Button variant="contained" onClick={handleChangePassword} disabled={changingPassword}>
-            {changingPassword ? (
-              <CircularProgress size={24} color="inherit" />
-            ) : (
-              'Update Password'
-            )}
-          </Button>
-        </DialogActions>
+      {/* Change password */}
+      <Dialog open={pwOpen} onClose={() => !busy && setPwOpen(false)} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { borderRadius: '24px' } } }}>
+        <Box sx={{ p: 3 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--text)', mb: 2 }}>{t('profile.changePassword')}</Typography>
+          {err && <Typography sx={{ color: 'var(--error)', fontSize: '0.85rem', mb: 1.5 }}>{err}</Typography>}
+          <TextField fullWidth type={show ? 'text' : 'password'} label={t('profile.oldPassword')} value={oldPw} onChange={(e) => setOldPw(e.target.value)} sx={{ mb: 2 }} slotProps={{ input: { endAdornment: pwAdornment } }} />
+          <TextField fullWidth type={show ? 'text' : 'password'} label={t('profile.newPassword')} value={newPw} onChange={(e) => setNewPw(e.target.value)} helperText={t('auth.passwordHelper')} sx={{ mb: 2 }} />
+          <TextField fullWidth type={show ? 'text' : 'password'} label={t('profile.confirmPassword')} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} sx={{ mb: 3 }} />
+          <Box sx={{ display: 'flex', gap: 1.5 }}>
+            <Button fullWidth variant="outlined" onClick={() => setPwOpen(false)} disabled={busy}>{t('common.cancel')}</Button>
+            <Button fullWidth variant="contained" onClick={savePassword} disabled={busy}>{t('common.save')}</Button>
+          </Box>
+        </Box>
       </Dialog>
     </Box>
   );

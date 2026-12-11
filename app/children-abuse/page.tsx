@@ -172,7 +172,7 @@ export default function ChildrenAbusePage() {
                       Emergency hotline · Mon–Sat 8am–8pm EAT
                     </Typography>
                     <Typography sx={{ fontWeight: 700, color: 'var(--text)', fontSize: '0.95rem' }}>
-                      +255 762 040 592
+                      +255 626 280 497
                     </Typography>
                   </Box>
                 </Stack>
@@ -239,7 +239,7 @@ export default function ChildrenAbusePage() {
             <Box component="ul" sx={{ pl: 3, color: 'var(--text)', m: 0, mb: 2 }}>
               <li><Typography component="span" sx={{ fontSize: '0.92rem' }}><strong>Child-safety email:</strong>{' '}<a href="mailto:child-safety@wingapro.com" style={{ color: 'var(--cyan-deep)', fontWeight: 600 }}>child-safety@wingapro.com</a></Typography></li>
               <li><Typography component="span" sx={{ fontSize: '0.92rem' }}><strong>General support:</strong>{' '}<a href="mailto:support@wingapro.com" style={{ color: 'var(--cyan-deep)', fontWeight: 600 }}>support@wingapro.com</a></Typography></li>
-              <li><Typography component="span" sx={{ fontSize: '0.92rem' }}><strong>Phone:</strong> +255 762 040 592 (Mon–Sat, 8am–8pm EAT)</Typography></li>
+              <li><Typography component="span" sx={{ fontSize: '0.92rem' }}><strong>Phone:</strong> +255 626 280 497 (Mon–Sat, 8am–8pm EAT)</Typography></li>
               <li><Typography component="span" sx={{ fontSize: '0.92rem' }}><strong>Address:</strong> Msimu Softech, Dar es Salaam, Tanzania</Typography></li>
             </Box>
             <Divider sx={{ my: 2, borderColor: 'var(--border)' }} />

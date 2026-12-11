@@ -47,6 +47,8 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
 
   // On mount, sync React state to whatever the inline script already applied
   useEffect(() => {
+    // Mirror what the inline <head> script already applied (runs once, after hydration).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setModeState(readInitialMode());
     setHydrated(true);
   }, []);

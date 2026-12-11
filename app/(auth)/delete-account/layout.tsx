@@ -2,15 +2,11 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Delete My Account',
-  description: 'Permanently delete your WingaPro account and personal data.',
+  title: 'Futa Akaunti',
+  description: 'Futa kabisa akaunti yako ya WingaPro na taarifa zako binafsi.',
   robots: { index: false, follow: false },
 };
 
-export default function DeleteAccountLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DeleteAccountLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }

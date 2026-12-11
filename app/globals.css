@@ -74,6 +74,13 @@
   --logo-circle-bg:     #FFFFFF;
   --logo-circle-border: rgba(10, 46, 92, 0.08);
 
+  /* Customer app bottom bar */
+  --nav-bar:          #FFFFFF;
+  --nav-icon:         #94A3B8;
+  --nav-active:       #1E88E5;
+  --nav-centre-from:  #0A2E5C;
+  --nav-centre-to:    #1E88E5;
+
   color-scheme: light;
 }
 
@@ -128,6 +135,12 @@
   --logo-circle-bg:     #FFFFFF;
   --logo-circle-border: rgba(148, 163, 184, 0.20);
 
+  --nav-bar:          #16203A;
+  --nav-icon:         rgba(230, 234, 242, 0.70);
+  --nav-active:       #22C7E0;
+  --nav-centre-from:  #1E88E5;
+  --nav-centre-to:    #00B4D8;
+
   color-scheme: dark;
 }
 
@@ -146,7 +159,7 @@ html {
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+  font-family: var(--font-open-sans), 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
@@ -777,3 +790,43 @@ img, svg, video, canvas,
 .MuiCard-root {
   transition: background-color .3s ease, border-color .3s ease, color .3s ease;
 }
+/* ---------- 34. CUSTOMER APP ---------- */
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(0, 180, 216, 0.55) 0%, transparent 55%),
+    linear-gradient(135deg, #0A2E5C 0%, #123A6B 55%, #0E5A8A 100%);
+  box-shadow: 0 24px 48px rgba(10, 46, 92, 0.28);
+}
+[data-theme="dark"] .hero-card {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(34, 199, 224, 0.35) 0%, transparent 55%),
+    linear-gradient(135deg, #102446 0%, #16305A 55%, #134B72 100%);
+}
+.hero-card :is(p, span, h1, h2, h3, h4, h5, h6, strong) { color: inherit; }
+.hero-card .MuiInputBase-root, .hero-card .MuiInputBase-root * { color: #0F172A; }
+.hero-card::after {
+  content: '';
+  position: absolute;
+  width: 260px; height: 260px;
+  right: -80px; bottom: -120px;
+  border-radius: 50%;
+  border: 40px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+.shine-sweep { position: relative; overflow: hidden; }
+.shine-sweep::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -60%;
+  width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.18), transparent);
+  animation: sweep 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes sweep { 0% { left: -60%; } 55%, 100% { left: 130%; } }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

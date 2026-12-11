@@ -5,19 +5,21 @@ import { Box, IconButton, Tooltip } from '@mui/material';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import { useThemeMode } from '@/context/ThemeModeContext';
+import { useT } from '@/i18n/LanguageContext';
 
 export default function ThemeToggle({ size = 'medium' }: { size?: 'small' | 'medium' }) {
   const { mode, toggle } = useThemeMode();
+  const { t } = useT();
   const isDark = mode === 'dark';
 
   const dim = size === 'small' ? 36 : 40;
   const iconSize = size === 'small' ? 18 : 20;
 
   return (
-    <Tooltip title={isDark ? 'Switch to light mode' : 'Switch to dark mode'} arrow>
+    <Tooltip title={`${t('common.theme')}: ${isDark ? t('common.themeLight') : t('common.themeDark')}`} arrow>
       <IconButton
         onClick={toggle}
-        aria-label="Toggle theme"
+        aria-label={t('common.theme')}
         sx={{
           width: dim,
           height: dim,

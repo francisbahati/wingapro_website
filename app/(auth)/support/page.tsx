@@ -1,303 +1,222 @@
-// app/(auth)/support/page.tsx
+// app/(auth)/support/page.tsx — Support (Msaada): WhatsApp, call, conversations, disputes.
 'use client';
 
-import { useState, useEffect } from 'react';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Button,
-  TextField,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  List,
-  Chip,
-  IconButton,
-  CircularProgress,
-  Alert,
-  Skeleton,
-} from '@mui/material';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Box, Button, Collapse, Dialog, FormControlLabel, IconButton, Switch, TextField, Typography } from '@mui/material';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import CallRoundedIcon from '@mui/icons-material/CallRounded';
+import AddCommentRoundedIcon from '@mui/icons-material/AddCommentRounded';
+import ForumRoundedIcon from '@mui/icons-material/ForumRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import ReportProblemRoundedIcon from '@mui/icons-material/ReportProblemRounded';
 import apiClient from '@/lib/api/client';
-import { AxiosError } from 'axios';
-import DeleteIcon from '@mui/icons-material/Delete';
-import AddIcon from '@mui/icons-material/Add';
-import WarningIcon from '@mui/icons-material/Warning';
+import { useT } from '@/i18n/LanguageContext';
+import type { MessageKey } from '@/i18n/messages';
+import { useApi } from '@/lib/useApi';
+import { apiMessage, OFFICE_PHONE, timeAgo, whatsappLink } from '@/lib/format';
+import type { Ticket } from '@/lib/types';
+import { CardSkeletons, EmptyState, ErrorBlock, PageHeader, SectionTitle } from '@/components/ui/kit';
+import { Pressable, Reveal } from '@/components/ui/motion';
+import { useFeedback } from '@/components/ui/Feedback';
 
-type TicketStatus = 'open' | 'in_progress' | 'closed';
+const STATUS_COLOR: Record<string, string> = { open: '#F59E0B', in_progress: '#3B82F6', closed: '#10B981' };
 
-interface Ticket {
-  id: number;
-  subject: string;
-  message: string;
-  status: TicketStatus;
-  adminReply?: string;
-  createdAt: string;
-}
+function SupportContent() {
+  const { t, locale } = useT();
+  const { toast, confirm } = useFeedback();
+  const params = useSearchParams();
+  const orderId = params.get('order');
 
-const STATUS_COLORS: Record<TicketStatus, 'success' | 'warning' | 'info'> = {
-  open: 'warning',
-  in_progress: 'info',
-  closed: 'success',
-};
-
-const STATUS_LABELS: Record<TicketStatus, string> = {
-  open: 'Open',
-  in_progress: 'In Progress',
-  closed: 'Closed',
-};
-
-export default function SupportPage() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [isDispute, setIsDispute] = useState(false);
-  const [subject, setSubject] = useState('');
+  // Coming from an order's "Report a problem" opens a filled-in complaint.
+  const [open, setOpen] = useState(!!orderId);
+  const [subject, setSubject] = useState(() => (orderId ? `${t('orders.number', { id: orderId })} — ${t('support.dispute')}` : ''));
   const [message, setMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [dispute, setDispute] = useState(!!orderId);
+  const [sending, setSending] = useState(false);
+  const [expanded, setExpanded] = useState<number | null>(null);
 
-  useEffect(() => {
-    const fetchTickets = async () => {
-      try {
-        const res = await apiClient.get('/tickets');
-        setTickets(res.data.tickets || []);
-      } catch (err) {
-        if (err instanceof AxiosError) {
-          setError(err.response?.data?.message || 'Failed to load tickets');
-        } else {
-          setError('An unexpected error occurred');
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTickets();
-  }, []);
+  const { data, setData, loading, error, reload } = useApi(async () => (await apiClient.get('/tickets')).data?.tickets as Ticket[]);
+  const tickets = data ?? [];
 
-  const handleCreateTicket = async () => {
+  const startNew = (asDispute: boolean) => {
+    setSubject('');
+    setMessage('');
+    setDispute(asDispute);
+    setOpen(true);
+  };
+
+  const send = async () => {
     if (!subject.trim() || !message.trim()) {
-      alert('Please fill all fields');
+      toast(t('support.fillAll'), 'warning');
       return;
     }
-    setSubmitting(true);
+    setSending(true);
     try {
-      await apiClient.post('/support/ticket', { subject, message, dispute: isDispute });
-      setDialogOpen(false);
+      await apiClient.post('/support/ticket', { subject: subject.trim(), message: message.trim(), dispute });
+      toast(t('support.sent'));
+      setOpen(false);
       setSubject('');
       setMessage('');
-      setIsDispute(false);
-      const res = await apiClient.get('/tickets');
-      setTickets(res.data.tickets || []);
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        alert(err.response?.data?.message || 'Failed to create ticket');
-      } else {
-        alert('An unexpected error occurred');
-      }
+      reload(true);
+    } catch (e) {
+      toast(apiMessage(e, t('common.error'), t('common.networkError')), 'error');
     } finally {
-      setSubmitting(false);
+      setSending(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Delete this ticket?')) return;
-    setDeletingId(id);
+  const remove = async (tk: Ticket) => {
+    const ok = await confirm({ title: t('support.deleteTitle'), message: t('support.deleteConfirm'), confirmLabel: t('common.delete'), destructive: true });
+    if (!ok) return;
     try {
-      await apiClient.delete(`/tickets/${id}`);
-      setTickets(tickets.filter((t) => t.id !== id));
-    } catch (err) {
-      if (err instanceof AxiosError) {
-        alert(err.response?.data?.message || 'Failed to delete');
-      } else {
-        alert('An unexpected error occurred');
-      }
-    } finally {
-      setDeletingId(null);
+      await apiClient.delete(`/tickets/${tk.id}`);
+      setData(tickets.filter((x) => x.id !== tk.id));
+      toast(t('support.deleted'));
+    } catch (e) {
+      toast(apiMessage(e, t('common.error')), 'error');
     }
   };
-
-  if (loading) {
-    return (
-      <Box sx={{ p: 3 }}>
-        {[1, 2, 3].map((i) => (
-          <Card
-            key={i}
-            sx={{ mb: 2, bgcolor: 'var(--surface)', border: '1px solid var(--border)' }}
-          >
-            <CardContent>
-              <Skeleton variant="text" width="60%" />
-              <Skeleton variant="text" width="40%" />
-              <Skeleton variant="text" width="20%" />
-            </CardContent>
-          </Card>
-        ))}
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <Alert severity="error">{error}</Alert>
-        <Button
-          variant="contained"
-          onClick={() => window.location.reload()}
-          sx={{ mt: 2 }}
-        >
-          Retry
-        </Button>
-      </Box>
-    );
-  }
 
   return (
-    <Box sx={{ p: 3, maxWidth: 800, mx: 'auto' }}>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 3, color: 'var(--navy)' }}>
-        Support
-      </Typography>
+    <Box>
+      <PageHeader title={t('support.title')} />
 
-      <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => {
-            setIsDispute(false);
-            setDialogOpen(true);
-          }}
-        >
-          New Ticket
-        </Button>
-        <Button
-          variant="contained"
-          color="error"
-          startIcon={<WarningIcon />}
-          onClick={() => {
-            setIsDispute(true);
-            setDialogOpen(true);
-          }}
-        >
-          Dispute
-        </Button>
-      </Box>
+      <Reveal>
+        <Box className="hero-card" sx={{ p: { xs: 2.5, md: 3.5 }, mb: 3 }}>
+          <Box sx={{ position: 'relative', zIndex: 1 }}>
+            <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.4rem', md: '1.8rem' }, color: '#fff' }}>{t('support.heroTitle')}</Typography>
+            <Typography sx={{ opacity: 0.85, mt: 0.5, mb: 2.5, maxWidth: 520 }}>{t('support.heroSubtitle')}</Typography>
+            <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
+              <Button
+                href={whatsappLink(t('support.whatsappMessage'))}
+                target="_blank"
+                rel="noopener"
+                startIcon={<WhatsAppIcon />}
+                sx={{ bgcolor: '#25D366 !important', color: '#fff', borderRadius: '14px', px: 2.5, boxShadow: '0 8px 20px rgba(37,211,102,0.35)' }}
+              >
+                {t('support.whatsapp')}
+              </Button>
+              <Button
+                href={`tel:${OFFICE_PHONE}`}
+                startIcon={<CallRoundedIcon />}
+                sx={{ bgcolor: 'rgba(255,255,255,0.14) !important', color: '#fff', borderRadius: '14px', px: 2.5 }}
+              >
+                {OFFICE_PHONE}
+              </Button>
+            </Box>
+          </Box>
+        </Box>
+      </Reveal>
 
-      {tickets.length === 0 ? (
-        <Typography sx={{ color: 'var(--text-muted)' }}>No support tickets yet.</Typography>
+      <Reveal index={1}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mb: 3 }}>
+          <Pressable>
+            <Box component="button" type="button" onClick={() => startNew(false)} sx={{ width: '100%', textAlign: 'left', cursor: 'pointer', p: 2, borderRadius: '20px', border: '1px solid var(--border)', bgcolor: 'var(--surface)' }}>
+              <Box sx={{ width: 42, height: 42, borderRadius: '14px', display: 'grid', placeItems: 'center', bgcolor: 'var(--cyan-muted)', color: 'var(--cyan-deep)', mb: 1 }}>
+                <AddCommentRoundedIcon />
+              </Box>
+              <Typography sx={{ fontWeight: 800, color: 'var(--text)' }}>{t('support.new')}</Typography>
+            </Box>
+          </Pressable>
+          <Pressable>
+            <Box component="button" type="button" onClick={() => startNew(true)} sx={{ width: '100%', textAlign: 'left', cursor: 'pointer', p: 2, borderRadius: '20px', border: '1px solid var(--border)', bgcolor: 'var(--surface)' }}>
+              <Box sx={{ width: 42, height: 42, borderRadius: '14px', display: 'grid', placeItems: 'center', bgcolor: 'var(--error-muted)', color: 'var(--error)', mb: 1 }}>
+                <ReportProblemRoundedIcon />
+              </Box>
+              <Typography sx={{ fontWeight: 800, color: 'var(--text)' }}>{t('support.dispute')}</Typography>
+            </Box>
+          </Pressable>
+        </Box>
+      </Reveal>
+
+      <SectionTitle title={t('support.conversations')} />
+      {loading ? (
+        <CardSkeletons count={3} height={84} />
+      ) : error ? (
+        <ErrorBlock message={error} onRetry={() => reload()} />
+      ) : tickets.length === 0 ? (
+        <EmptyState icon={<ForumRoundedIcon />} title={t('support.none')} message={t('support.noneDesc')} />
       ) : (
-        <List>
-          {tickets.map((ticket) => (
-            <Card
-              key={ticket.id}
-              sx={{
-                mb: 2,
-                borderRadius: 3,
-                bgcolor: 'var(--surface)',
-                border: '1px solid var(--border)',
-              }}
-            >
-              <CardContent>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                  }}
-                >
-                  <Box>
-                    <Typography
-                      variant="subtitle1"
-                      sx={{ fontWeight: 'bold', color: 'var(--navy)' }}
-                    >
-                      {ticket.subject}
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                      {ticket.message}
-                    </Typography>
-                    {ticket.adminReply && (
-                      <Typography variant="body2" sx={{ mt: 1, color: 'var(--cyan-deep)' }}>
-                        Reply: {ticket.adminReply}
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.25 }}>
+          {tickets.map((tk, i) => {
+            const isOpen = expanded === tk.id;
+            const c = STATUS_COLOR[tk.status] ?? '#64748B';
+            return (
+              <Reveal key={tk.id} index={i}>
+                <Box sx={{ bgcolor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '20px', overflow: 'hidden' }}>
+                  <Box onClick={() => setExpanded(isOpen ? null : tk.id)} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2, cursor: 'pointer' }}>
+                    <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: c, flexShrink: 0, boxShadow: `0 0 0 4px ${c}22` }} />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography noWrap sx={{ fontWeight: 700, color: 'var(--text)' }}>
+                        {tk.dispute ? '⚠️ ' : ''}
+                        {tk.subject}
                       </Typography>
-                    )}
-                    <Typography variant="caption" sx={{ color: 'var(--text-muted)' }}>
-                      {new Date(ticket.createdAt).toLocaleString()}
-                    </Typography>
+                      <Typography noWrap sx={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {t(`support.${tk.status}` as MessageKey)} · {tk.adminReply ? t('support.replied') : t('support.waiting')} · {timeAgo(tk.createdAt, locale)}
+                      </Typography>
+                    </Box>
+                    <ExpandMoreRoundedIcon sx={{ color: 'var(--text-soft)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .25s' }} />
                   </Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip
-                      label={STATUS_LABELS[ticket.status] || ticket.status}
-                      color={STATUS_COLORS[ticket.status] || 'default'}
-                      size="small"
-                    />
-                    {ticket.status === 'open' && (
-                      <IconButton
-                        onClick={() => handleDelete(ticket.id)}
-                        disabled={deletingId === ticket.id}
-                        size="small"
-                      >
-                        {deletingId === ticket.id ? (
-                          <CircularProgress size={20} />
-                        ) : (
-                          <DeleteIcon color="error" />
-                        )}
-                      </IconButton>
-                    )}
-                  </Box>
+                  <Collapse in={isOpen}>
+                    <Box sx={{ px: 2, pb: 2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1 }}>
+                      <Box sx={{ justifySelf: 'end', maxWidth: '85%', p: 1.5, borderRadius: '16px 16px 4px 16px', bgcolor: 'var(--navy)', color: '#fff' }}>
+                        <Typography sx={{ fontSize: '0.7rem', opacity: 0.75, fontWeight: 700 }}>{t('support.you')}</Typography>
+                        <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap', color: '#fff' }}>{tk.message}</Typography>
+                      </Box>
+                      {tk.adminReply ? (
+                        <Box sx={{ justifySelf: 'start', maxWidth: '85%', p: 1.5, borderRadius: '16px 16px 16px 4px', bgcolor: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
+                          <Typography sx={{ fontSize: '0.7rem', color: 'var(--cyan-deep)', fontWeight: 700 }}>{t('support.team')}</Typography>
+                          <Typography sx={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap', color: 'var(--text)' }}>{tk.adminReply}</Typography>
+                        </Box>
+                      ) : (
+                        <Typography className="animate-pulse-soft" sx={{ fontSize: '0.8rem', color: 'var(--text-muted)', justifySelf: 'start' }}>
+                          {t('support.waiting')}…
+                        </Typography>
+                      )}
+                      {tk.status === 'open' && (
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <IconButton size="small" onClick={() => remove(tk)} sx={{ color: 'var(--error)' }} aria-label={t('common.delete')}>
+                            <DeleteOutlineRoundedIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      )}
+                    </Box>
+                  </Collapse>
                 </Box>
-              </CardContent>
-            </Card>
-          ))}
-        </List>
+              </Reveal>
+            );
+          })}
+        </Box>
       )}
 
-      <Dialog
-        open={dialogOpen}
-        onClose={() => !submitting && setDialogOpen(false)}
-        PaperProps={{
-          sx: {
-            bgcolor: 'var(--surface)',
-            border: '1px solid var(--border)',
-            backgroundImage: 'none',
-          },
-        }}
-      >
-        <DialogTitle sx={{ color: 'var(--navy)', fontWeight: 700 }}>
-          {isDispute ? 'File a Dispute' : 'New Support Ticket'}
-        </DialogTitle>
-        <DialogContent>
-          <TextField
-            label="Subject"
-            fullWidth
-            margin="dense"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
+      <Dialog open={open} onClose={() => !sending && setOpen(false)} fullWidth maxWidth="sm" slotProps={{ paper: { sx: { borderRadius: '24px' } } }}>
+        <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.25rem', color: 'var(--text)', mb: 2 }}>
+            {dispute ? t('support.dispute') : t('support.new')}
+          </Typography>
+          <TextField fullWidth label={t('support.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} sx={{ mb: 2 }} />
+          <TextField fullWidth multiline minRows={4} label={t('support.message')} value={message} onChange={(e) => setMessage(e.target.value)} sx={{ mb: 1 }} />
+          <FormControlLabel
+            control={<Switch checked={dispute} onChange={(e) => setDispute(e.target.checked)} color="error" />}
+            label={<Typography sx={{ fontSize: '0.9rem', color: 'var(--text)' }}>{t('support.disputeToggle')}</Typography>}
+            sx={{ mb: 2 }}
           />
-          <TextField
-            label="Message"
-            fullWidth
-            multiline
-            rows={4}
-            margin="dense"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            color={isDispute ? 'error' : 'primary'}
-            onClick={handleCreateTicket}
-            disabled={submitting}
-          >
-            {submitting ? <CircularProgress size={24} color="inherit" /> : 'Send'}
-          </Button>
-        </DialogActions>
+          <Box sx={{ display: 'flex', gap: 1.5 }}>
+            <Button fullWidth variant="outlined" onClick={() => setOpen(false)} disabled={sending}>{t('common.cancel')}</Button>
+            <Button fullWidth variant="contained" onClick={send} disabled={sending}>{t('support.send')}</Button>
+          </Box>
+        </Box>
       </Dialog>
     </Box>
+  );
+}
+
+export default function SupportPage() {
+  return (
+    <Suspense fallback={<CardSkeletons count={3} />}>
+      <SupportContent />
+    </Suspense>
   );
 }

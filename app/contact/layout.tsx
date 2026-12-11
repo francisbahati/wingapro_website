@@ -6,7 +6,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://wingapro.com';
 export const metadata: Metadata = {
   title: 'Contact Us',
   description:
-    'Get in touch with WingaPro. Email support@wingapro.com, call +255 762 040 592, or fill out our contact form. We\'re here 24/7 to help.',
+    'Get in touch with WingaPro. Email support@wingapro.com, call +255 626 280 497, or fill out our contact form. We\'re here 24/7 to help.',
   keywords: ['contact WingaPro', 'WingaPro support', 'customer service Tanzania', 'data bundles help'],
   alternates: {
     canonical: `${SITE_URL}/contact`,

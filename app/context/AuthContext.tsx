@@ -35,6 +35,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+type AuthError = Error & { isRoleBlock?: boolean; response?: { status?: number; data?: { message?: string } } };
+
 const SECURE = typeof window !== 'undefined' && window.location.protocol === 'https:';
 const COOKIE_MAX_AGE = 60 * 60 * 24;
 
@@ -81,8 +83,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (res.data.user?.role) {
           setAuthCookies(token, res.data.user.role);
         }
-      } catch (err: any) {
+      } catch (e) {
         if (cancelled) return;
+        const err = e as AuthError;
 
         // If the backend blocked us due to wrong role, clear everything
         const msg = err?.response?.data?.message || '';
@@ -100,9 +103,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Surface the message to the login page
           try {
             sessionStorage.setItem('authRoleBlockMessage', msg);
-          } catch (_) {}
+          } catch {
+            /* ignore */
+          }
           if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-            window.location.href = '/login';
+            window.location.assign('/login');
             return;
           }
         }
@@ -131,7 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('refreshToken', refreshToken);
       setAuthCookies(accessToken, u.role);
       setUser(u);
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as AuthError;
       // Backend may also return the same message with status 403
       const msg = err?.response?.data?.message || err?.message;
       const isRoleBlock =
@@ -143,7 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isRoleBlock) {
         try {
           sessionStorage.setItem('authRoleBlockMessage', msg);
-        } catch (_) {}
+        } catch {
+            /* ignore */
+          }
       }
       throw err;
     } finally {

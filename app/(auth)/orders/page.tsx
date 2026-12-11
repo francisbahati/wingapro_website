@@ -1,161 +1,111 @@
+// app/(auth)/orders/page.tsx — My orders (Oda Zangu).
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Divider,
-  Stack,
-  Typography,
-} from '@mui/material';
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { Box, Button, Typography } from '@mui/material';
+import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import apiClient from '@/lib/api/client';
+import { useT } from '@/i18n/LanguageContext';
+import { useApi } from '@/lib/useApi';
+import { ACTIVE_STATUSES, money, networkLabel, timeAgo } from '@/lib/format';
+import type { Purchase } from '@/lib/types';
+import { CardSkeletons, EmptyState, ErrorBlock, NetworkLogo, PageHeader, PillTabs, StatusChip } from '@/components/ui/kit';
+import { Reveal } from '@/components/ui/motion';
 
-interface Order {
-  id: number;
-  amount: number;
-  orderStatus: string;
-  recipientName: string;
-  recipientPhone: string;
-  network: string;
-  createdAt: string;
-  Package?: { name?: string };
-}
-
-const STATUS_COLORS: Record<string, { bg: string; label: string }> = {
-  payment_received: { bg: '#3B82F6', label: 'Payment Received' },
-  waiting_approval: { bg: '#F59E0B', label: 'Waiting Approval' },
-  approved:         { bg: '#8B5CF6', label: 'Approved' },
-  waiting_delivery: { bg: '#0EA5E9', label: 'Out for Delivery' },
-  completed:        { bg: '#10B981', label: 'Completed' },
-};
+type Filter = 'all' | 'active' | 'completed' | 'cancelled';
 
 export default function OrdersPage() {
   const router = useRouter();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { t, locale } = useT();
+  const [filter, setFilter] = useState<Filter>('all');
+  const { data, loading, error, reload } = useApi(async () => (await apiClient.get('/purchases')).data?.purchases as Purchase[]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiClient.get('/purchases');
-        setOrders(res.data.purchases ?? []);
-      } catch (e: any) {
-        setError(e?.response?.data?.message || 'Failed to load orders');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-        <CircularProgress />
-      </Box>
+  const orders = useMemo(() => data ?? [], [data]);
+  const by = (f: Filter) =>
+    orders.filter((o) =>
+      f === 'all' ? true : f === 'active' ? ACTIVE_STATUSES.includes(o.orderStatus) : o.orderStatus === f,
     );
-  }
-
-  if (error) return <Alert severity="error">{error}</Alert>;
-
-  if (orders.length === 0) {
-    return (
-      <Card
-        sx={{
-          p: 6,
-          textAlign: 'center',
-          bgcolor: 'var(--surface)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <ReceiptLongIcon sx={{ fontSize: 64, color: 'var(--text-muted)', mb: 2 }} />
-        <Typography variant="h5" sx={{ fontWeight: 700, color: 'var(--navy)' }} gutterBottom>
-          No orders yet
-        </Typography>
-        <Typography sx={{ mb: 3, color: 'var(--text-muted)' }}>
-          Browse packages and place your first order in seconds.
-        </Typography>
-        <Button onClick={() => router.push('/packages')} variant="contained" size="large">
-          Browse Packages
-        </Button>
-      </Card>
-    );
-  }
+  const list = by(filter);
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 3, color: 'var(--navy)' }}>
-        My Orders
-      </Typography>
-      <Stack spacing={2}>
-        {orders.map((o) => {
-          const status = STATUS_COLORS[o.orderStatus] ?? { bg: '#64748B', label: o.orderStatus };
-          return (
-            <Card
-              key={o.id}
-              className="lift"
-              sx={{
-                overflow: 'hidden',
-                bgcolor: 'var(--surface)',
-                border: '1px solid var(--border)',
-              }}
-            >
-              <CardContent>
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  spacing={2}
-                  sx={{ justifyContent: 'space-between' }}
-                >
-                  <Box sx={{ flexGrow: 1 }}>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1 }}>
-                      <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--navy)' }}>
-                        {o.Package?.name ?? 'Package'}
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={status.label}
-                        sx={{ bgcolor: status.bg, color: '#fff', fontWeight: 600 }}
-                      />
-                    </Stack>
-                    <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                      Order #{o.id} · {o.network}
+      <PageHeader title={t('orders.title')} />
+      {!loading && !error && orders.length > 0 && (
+        <PillTabs<Filter>
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: t('common.all'), count: orders.length },
+            { value: 'active', label: t('orders.active'), count: by('active').length },
+            { value: 'completed', label: t('orders.completed'), count: by('completed').length },
+            { value: 'cancelled', label: t('orders.cancelled'), count: by('cancelled').length },
+          ]}
+        />
+      )}
+
+      {loading ? (
+        <CardSkeletons count={5} />
+      ) : error ? (
+        <ErrorBlock message={error} onRetry={() => reload()} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          icon={<ReceiptLongRoundedIcon />}
+          title={t('orders.none')}
+          message={t('orders.noneDesc')}
+          action={
+            <Button variant="contained" size="large" onClick={() => router.push('/packages')}>
+              {t('orders.browse')}
+            </Button>
+          }
+        />
+      ) : (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.25 }}>
+          {list.map((o, i) => (
+            <Reveal key={o.id} index={i}>
+              <Box
+                onClick={() => router.push(`/orders/${o.id}`)}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1.5,
+                  p: { xs: 1.75, sm: 2 },
+                  cursor: 'pointer',
+                  bgcolor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '20px',
+                  transition: 'transform .2s var(--ease-out), box-shadow .2s',
+                  '&:hover': { transform: 'translateY(-2px)', boxShadow: 'var(--shadow-md)' },
+                }}
+              >
+                <NetworkLogo network={o.network} size={46} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography noWrap sx={{ fontWeight: 800, color: 'var(--text)', maxWidth: '100%' }}>
+                      {o.Package?.name ?? networkLabel(o.network)}
                     </Typography>
-                    <Typography variant="body2" sx={{ color: 'var(--text-muted)' }}>
-                      Recipient: {o.recipientName} · {o.recipientPhone}
-                    </Typography>
-                    <Divider sx={{ my: 1.5, borderColor: 'var(--border)' }} />
-                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="caption" sx={{ color: 'var(--text-muted)' }}>
-                        {new Date(o.createdAt).toLocaleString()}
-                      </Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 700, color: 'var(--navy)' }}>
-                        TZS {Number(o.amount).toLocaleString()}
-                      </Typography>
-                    </Stack>
                   </Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Button
-                      onClick={() => router.push(`/orders/${o.id}`)}
-                      endIcon={<ArrowForwardIcon />}
-                      variant="outlined"
-                    >
-                      View
-                    </Button>
+                  <Typography noWrap sx={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    #{o.id} · {o.recipientName} · {o.recipientPhone}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75 }}>
+                    <StatusChip status={o.orderStatus} />
+                    <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-soft)' }}>{timeAgo(o.createdAt, locale)}</Typography>
                   </Box>
-                </Stack>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </Stack>
+                </Box>
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography sx={{ fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap' }}>
+                    <Box component="span" sx={{ fontSize: '0.7rem', color: 'var(--text-muted)', mr: 0.4 }}>TZS</Box>
+                    {money(o.amount, locale)}
+                  </Typography>
+                  <ChevronRightRoundedIcon sx={{ color: 'var(--text-soft)', mt: 0.5 }} />
+                </Box>
+              </Box>
+            </Reveal>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }

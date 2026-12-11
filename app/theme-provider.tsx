@@ -47,9 +47,7 @@ function buildTheme(mode: 'light' | 'dark') {
   // Soft, brand-matched dark palette — NOT pure black
   const darkBg          = '#0E1526';   // deep navy-slate
   const darkSurface     = '#16203A';   // cards, paper
-  const darkSurface2    = '#1B2742';
   const darkBorder      = 'rgba(148, 163, 184, 0.16)';
-  const darkBorderHover = 'rgba(0, 180, 216, 0.35)';
   const darkText        = '#E6EAF2';
   const darkTextMuted   = '#94A3B8';
 
@@ -83,7 +81,7 @@ function buildTheme(mode: 'light' | 'dark') {
       divider: isLight ? brand.slate200 : darkBorder,
     },
     typography: {
-      fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+      fontFamily: 'var(--font-open-sans), "Open Sans", "Segoe UI", Roboto, Arial, sans-serif',
       h1: {
         fontSize: 'clamp(2.2rem, 5vw, 3.5rem)',
         fontWeight: 800,

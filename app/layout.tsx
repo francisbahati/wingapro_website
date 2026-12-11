@@ -1,24 +1,35 @@
 // app/layout.tsx
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
+import { cookies } from 'next/headers';
 import './globals.css';
 import Registry from './registry';
 import ThemeProvider from './theme-provider';
 import { ThemeModeProvider } from './context/ThemeModeContext';
 import { AuthProvider } from './context/AuthContext';
 import NotificationListener from './components/notifications/NotificationListener';
+import { LanguageProvider } from './i18n/LanguageContext';
+import { FeedbackProvider } from './components/ui/Feedback';
+import { DEFAULT_LANG, LANG_COOKIE, type Lang } from './i18n/messages';
 
-const inter = Inter({
-  subsets: ['latin'],
+// Open Sans, self-hosted (no request to Google Fonts at build or run time).
+const openSans = localFont({
+  src: [
+    { path: './fonts/OpenSans-400Regular.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/OpenSans-500Medium.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/OpenSans-600SemiBold.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/OpenSans-700Bold.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/OpenSans-800ExtraBold.woff2', weight: '800', style: 'normal' },
+  ],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-open-sans',
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://wingapro.com';
 const SITE_NAME = 'WingaPro';
-const SITE_TAGLINE = 'Fast, Reliable & Affordable Data Bundles';
+const SITE_TAGLINE = 'Vifurushi vya Data — Haraka, Salama na Nafuu';
 const SITE_DESCRIPTION =
-  'Buy data bundles for Halotel, Tigo, Vodacom & Airtel in Tanzania. Top up your wallet, purchase instantly, and stay connected with WingaPro.';
+  'Nunua vifurushi vya data vya Vodacom, Airtel, Mixx by Yas na Halotel Tanzania. Lipa kwa pesa ya simu na upokee data papo hapo ukiwa na WingaPro.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -43,6 +54,8 @@ export const metadata: Metadata = {
     'M-Pesa',
     'Halopesa',
     'Mixx by Yas',
+    'vifurushi vya data',
+    'bando',
   ],
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
@@ -59,7 +72,8 @@ export const metadata: Metadata = {
 
   openGraph: {
     type: 'website',
-    locale: 'en_TZ',
+    locale: 'sw_TZ',
+    alternateLocale: ['en_TZ'],
     url: SITE_URL,
     siteName: SITE_NAME,
     title: `${SITE_NAME} — ${SITE_TAGLINE}`,
@@ -147,7 +161,7 @@ const organizationJsonLd = {
   contactPoint: [
     {
       '@type': 'ContactPoint',
-      telephone: '+255-762-040-592',
+      telephone: '+255-626-280-497',
       contactType: 'customer service',
       email: 'support@wingapro.com',
       areaServed: 'TZ',
@@ -168,18 +182,22 @@ const websiteJsonLd = {
   name: SITE_NAME,
   url: SITE_URL,
   description: SITE_DESCRIPTION,
-  inLanguage: 'en-TZ',
+  inLanguage: 'sw-TZ',
   publisher: {
     '@type': 'Organization',
     name: SITE_NAME,
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const saved = cookieStore.get(LANG_COOKIE)?.value;
+  const lang: Lang = saved === 'en' || saved === 'sw' ? saved : DEFAULT_LANG;
+
   return (
     <html
-      lang="en"
-      className={inter.variable}
+      lang={lang}
+      className={openSans.variable}
       suppressHydrationWarning
       data-scroll-behavior="smooth"
     >
@@ -220,10 +238,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Registry>
           <ThemeModeProvider>
             <ThemeProvider>
-              <AuthProvider>
-                <NotificationListener />
-                {children}
-              </AuthProvider>
+              <LanguageProvider initialLang={lang}>
+                <FeedbackProvider>
+                  <AuthProvider>
+                    <NotificationListener />
+                    {children}
+                  </AuthProvider>
+                </FeedbackProvider>
+              </LanguageProvider>
             </ThemeProvider>
           </ThemeModeProvider>
         </Registry>
