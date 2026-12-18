@@ -20,7 +20,8 @@ import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
 import apiClient from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useT } from '@/i18n/LanguageContext';
-import { apiMessage, fmtDate, initials, isValidPassword, isValidPhone, normalizePhone } from '@/lib/format';
+import { apiMessage, fmtDate, initials, isAcceptablePhone, isTanzanianPhone, isValidPassword, normalizePhone, phoneForApi, phoneInputFilter } from '@/lib/format';
+import { usePhoneCheck } from '@/lib/usePhoneCheck';
 import { Reveal } from '@/components/ui/motion';
 import { useFeedback } from '@/components/ui/Feedback';
 import MenuList from '@/components/app/MenuList';
@@ -45,9 +46,12 @@ export default function ProfilePage() {
   const referral = user?.referral_code || '';
   const createdAt = (user as { createdAt?: string } | null)?.createdAt;
 
+  const checkPhone = usePhoneCheck();
+
   const openEdit = () => {
     setUsername(user?.username ?? '');
-    setPhone(user?.phone ? normalizePhone(user.phone) : '');
+    const stored = user?.phone ?? '';
+    setPhone(stored && isTanzanianPhone(stored) ? normalizePhone(stored) : stored);
     setErr('');
     setEditOpen(true);
   };
@@ -55,10 +59,11 @@ export default function ProfilePage() {
   const saveProfile = async () => {
     setErr('');
     if (!username.trim()) return setErr(t('val.required'));
-    if (phone && !isValidPhone(phone)) return setErr(t('val.phone'));
+    if (phone && !isAcceptablePhone(phone)) return setErr(t('val.phoneAny'));
+    if (phone && !(await checkPhone(phone))) return;
     setBusy(true);
     try {
-      await apiClient.put('/users/profile', { username: username.trim(), phone: phone ? normalizePhone(phone) : null });
+      await apiClient.put('/users/profile', { username: username.trim(), phone: phone ? phoneForApi(phone) : null });
       await refreshProfile();
       toast(t('profile.updated'));
       setEditOpen(false);
@@ -206,7 +211,7 @@ export default function ProfilePage() {
           <Typography sx={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--text)', mb: 2 }}>{t('profile.edit')}</Typography>
           {err && <Typography sx={{ color: 'var(--error)', fontSize: '0.85rem', mb: 1.5 }}>{err}</Typography>}
           <TextField fullWidth label={t('auth.username')} value={username} onChange={(e) => setUsername(e.target.value)} sx={{ mb: 2 }} />
-          <TextField fullWidth label={t('auth.phone')} value={phone} inputMode="tel" onChange={(e) => setPhone(e.target.value)} placeholder="0712345678" sx={{ mb: 2 }} />
+          <TextField fullWidth label={t('auth.phone')} value={phone} inputMode="tel" onChange={(e) => setPhone(phoneInputFilter(e.target.value))} placeholder="0712345678" sx={{ mb: 2 }} />
           <TextField fullWidth label={t('auth.email')} value={user?.email ?? ''} disabled helperText={t('profile.emailLocked')} sx={{ mb: 3 }} />
           <Box sx={{ display: 'flex', gap: 1.5 }}>
             <Button fullWidth variant="outlined" onClick={() => setEditOpen(false)} disabled={busy}>{t('common.cancel')}</Button>

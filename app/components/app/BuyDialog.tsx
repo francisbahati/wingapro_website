@@ -32,12 +32,16 @@ import apiClient from '@/lib/api/client';
 import { useT } from '@/i18n/LanguageContext';
 import {
   apiMessage,
+  isAcceptablePhone,
   isValidPhone,
   money,
   networkLabel,
   newIdempotencyKey,
   normalizePhone,
+  phoneForApi,
+  phoneInputFilter,
 } from '@/lib/format';
+import { usePhoneCheck } from '@/lib/usePhoneCheck';
 import type { Package } from '@/lib/types';
 import { NetworkLogo } from '@/components/ui/kit';
 import { PulseRings, SuccessCheck } from '@/components/ui/motion';
@@ -69,6 +73,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
   const [purchaseId, setPurchaseId] = useState<number | null>(null);
   const [amount, setAmount] = useState(Number(pkg?.price ?? 0));
 
+  const checkPhone = usePhoneCheck();
   const timer = useRef<number | null>(null);
   const polls = useRef(0);
   const pollErrors = useRef(0);
@@ -86,8 +91,10 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
   const validate = () => {
     const e: typeof fieldErr = {};
     if (!name.trim()) e.name = t('val.required');
-    if (!isValidPhone(phone)) e.phone = t('val.phone');
-    if (!isValidPhone(payer)) e.payer = t('val.phone');
+    // Recipient: any number (a non-Tanzanian one is confirmed in pay()).
+    if (!isAcceptablePhone(phone)) e.phone = t('val.phoneAny');
+    // Payer: mobile money only reaches Tanzanian numbers.
+    if (!isValidPhone(payer)) e.payer = t('val.payerTz');
     setFieldErr(e);
     return Object.keys(e).length === 0;
   };
@@ -124,13 +131,14 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
 
   const pay = async () => {
     if (!pkg || !validate()) return;
+    if (!(await checkPhone(phone))) return;
     setError('');
     setStep('starting');
     try {
       const r = await apiClient.post('/purchase/initiate', {
         packageId: pkg.id,
         recipientName: name.trim(),
-        recipientPhone: normalizePhone(phone),
+        recipientPhone: phoneForApi(phone),
         network: pkg.network,
         payerPhone: normalizePhone(payerPhone),
         idempotencyKey: newIdempotencyKey('pur'),
@@ -250,7 +258,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
                 name="wp-recipient-phone"
                 value={phone}
                 inputMode="tel"
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(phoneInputFilter(e.target.value))}
                 error={!!fieldErr.phone}
                 helperText={fieldErr.phone}
                 sx={{ mb: 2.5 }}
@@ -268,7 +276,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
                 name="wp-payer-phone"
                 value={payer}
                 inputMode="tel"
-                onChange={(e) => setPayer(e.target.value)}
+                onChange={(e) => setPayer(phoneInputFilter(e.target.value))}
                 error={!!fieldErr.payer}
                 helperText={fieldErr.payer}
                 sx={{ mb: 1.5, mt: 1 }}
@@ -320,7 +328,7 @@ export default function BuyDialog({ pkg, open, onClose }: { pkg: Package | null;
                 <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>{t('buy.waiting')}</Typography>
               </Box>
               <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-muted)', mt: 3 }}>
-                {t('buy.deliverTo', { name, phone: normalizePhone(phone) })}
+                {t('buy.deliverTo', { name, phone: phoneForApi(phone) })}
               </Typography>
             </motion.div>
           )}

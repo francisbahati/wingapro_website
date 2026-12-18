@@ -76,7 +76,33 @@ export function normalizePhone(value: string): string {
   return v;
 }
 
+/** Strict: Tanzanian mobile only (needed for mobile money payments). */
 export const isValidPhone = (v: string) => /^0[67]\d{8}$/.test(normalizePhone(v));
+export const isTanzanianPhone = isValidPhone;
+
+const PHONE_CHARS = /^[+\d\s\-().]+$/;
+export const PHONE_MIN_DIGITS = 6;
+export const PHONE_MAX_DIGITS = 20;
+export const phoneDigits = (v: string) => String(v ?? '').replace(/\D/g, '').length;
+
+/** Any phone number (Tanzanian or not): digits, + - ( ) . spaces, 6–20 digits. */
+export function isAcceptablePhone(v: string): boolean {
+  const s = String(v ?? '').trim();
+  if (!s || !PHONE_CHARS.test(s)) return false;
+  const n = phoneDigits(s);
+  return n >= PHONE_MIN_DIGITS && n <= PHONE_MAX_DIGITS;
+}
+
+/** What to send to the API: Tanzanian → 07XXXXXXXX, other numbers cleaned (00… → +…). */
+export function phoneForApi(v: string): string {
+  if (isTanzanianPhone(v)) return normalizePhone(v);
+  let s = String(v ?? '').trim().replace(/[\s\-().]/g, '');
+  if (s.startsWith('00')) s = '+' + s.slice(2);
+  return s;
+}
+
+/** Keeps only characters a phone number can have while typing. */
+export const phoneInputFilter = (v: string) => v.replace(/[^\d+\s\-()]/g, '').slice(0, 26);
 export const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v ?? '').trim());
 export const isValidPassword = (v: string) => /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(v);
 export const isValidUsername = (v: string) => /^[A-Za-z0-9_.]{3,30}$/.test(String(v ?? '').trim());

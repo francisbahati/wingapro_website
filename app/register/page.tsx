@@ -10,7 +10,8 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded';
 import apiClient from '@/lib/api/client';
 import { useT } from '@/i18n/LanguageContext';
-import { apiMessage, isValidEmail, isValidPassword, isValidPhone, isValidUsername, normalizePhone } from '@/lib/format';
+import { apiMessage, isAcceptablePhone, isValidEmail, isValidPassword, isValidUsername, phoneForApi, phoneInputFilter } from '@/lib/format';
+import { usePhoneCheck } from '@/lib/usePhoneCheck';
 import AuthShell from '@/components/AuthShell';
 
 type Field = 'username' | 'email' | 'phone' | 'password' | 'confirm';
@@ -24,7 +25,9 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const set = (k: Field) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const checkPhone = usePhoneCheck();
+  const set = (k: Field) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [k]: k === 'phone' ? phoneInputFilter(e.target.value) : e.target.value }));
 
   const strength = (() => {
     const p = form.password;
@@ -41,18 +44,20 @@ export default function RegisterPage() {
     const v: Partial<Record<Field, string>> = {};
     if (!isValidUsername(form.username)) v.username = t('val.username');
     if (!isValidEmail(form.email)) v.email = t('val.email');
-    if (!isValidPhone(form.phone)) v.phone = t('val.phone');
+    if (!isAcceptablePhone(form.phone)) v.phone = t('val.phoneAny');
     if (!isValidPassword(form.password)) v.password = t('val.password');
     if (form.password !== form.confirm) v.confirm = t('val.passwordMatch');
     setErrs(v);
     if (Object.keys(v).length) return;
+    // Not Tanzanian? Ask the user to check it, then accept it.
+    if (!(await checkPhone(form.phone))) return;
 
     setLoading(true);
     try {
       await apiClient.post('/auth/register', {
         username: form.username.trim(),
         email: form.email.trim(),
-        phone: normalizePhone(form.phone),
+        phone: phoneForApi(form.phone),
         password: form.password,
       });
       router.push('/login?registered=true');
@@ -77,7 +82,7 @@ export default function RegisterPage() {
       <Box component="form" onSubmit={submit} noValidate>
         <TextField fullWidth label={t('auth.username')} value={form.username} onChange={set('username')} error={!!errs.username} helperText={errs.username} autoComplete="username" sx={{ mb: 2 }} />
         <TextField fullWidth label={t('auth.email')} type="email" value={form.email} onChange={set('email')} error={!!errs.email} helperText={errs.email} autoComplete="email" sx={{ mb: 2 }} />
-        <TextField fullWidth label={t('auth.phone')} value={form.phone} onChange={set('phone')} error={!!errs.phone} helperText={errs.phone ?? '0712345678'} inputMode="tel" autoComplete="tel" sx={{ mb: 2 }} />
+        <TextField fullWidth label={t('auth.phone')} value={form.phone} onChange={set('phone')} error={!!errs.phone} placeholder="0712345678" helperText={errs.phone} inputMode="tel" autoComplete="tel" sx={{ mb: 2 }} />
         <TextField
           fullWidth
           label={t('auth.password')}

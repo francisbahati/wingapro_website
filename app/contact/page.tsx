@@ -13,7 +13,8 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import apiClient from '@/lib/api/client';
 import { useT } from '@/i18n/LanguageContext';
-import { apiMessage, isValidEmail, isValidPhone, normalizePhone, OFFICE_PHONE, OFFICE_PHONE_INTL, whatsappLink } from '@/lib/format';
+import { apiMessage, isAcceptablePhone, isValidEmail, OFFICE_PHONE, OFFICE_PHONE_INTL, phoneForApi, phoneInputFilter, whatsappLink } from '@/lib/format';
+import { usePhoneCheck } from '@/lib/usePhoneCheck';
 import { InView, SuccessCheck } from '@/components/ui/motion';
 
 const MAX = 5000;
@@ -26,22 +27,24 @@ export default function ContactPage() {
   const [error, setError] = useState('');
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setForm((f) => ({ ...f, [k]: k === 'phone' ? phoneInputFilter(e.target.value) : e.target.value }));
     if (error) setError('');
   };
+  const checkPhone = usePhoneCheck();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return setError(t('val.required'));
     if (!isValidEmail(form.email)) return setError(t('val.email'));
-    if (!isValidPhone(form.phone)) return setError(t('val.phone'));
+    if (!isAcceptablePhone(form.phone)) return setError(t('val.phoneAny'));
     if (form.message.trim().length < 10 || form.message.length > MAX) return setError(t('val.required'));
+    if (!(await checkPhone(form.phone))) return;
     setLoading(true);
     try {
       await apiClient.post('/contact', {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
-        phone: normalizePhone(form.phone),
+        phone: phoneForApi(form.phone),
         message: form.message.trim(),
       });
       setSent(true);

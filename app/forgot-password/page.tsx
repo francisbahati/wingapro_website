@@ -11,12 +11,14 @@ import PhoneIphoneRoundedIcon from '@mui/icons-material/PhoneIphoneRounded';
 import CallRoundedIcon from '@mui/icons-material/CallRounded';
 import apiClient from '@/lib/api/client';
 import { useT } from '@/i18n/LanguageContext';
-import { apiMessage, isValidEmail, isValidPhone, normalizePhone, OFFICE_PHONE } from '@/lib/format';
+import { apiMessage, isAcceptablePhone, isValidEmail, OFFICE_PHONE, phoneForApi } from '@/lib/format';
+import { usePhoneCheck } from '@/lib/usePhoneCheck';
 import AuthShell from '@/components/AuthShell';
 import { SuccessCheck } from '@/components/ui/motion';
 
 export default function ForgotPasswordPage() {
   const { t } = useT();
+  const checkPhone = usePhoneCheck();
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
@@ -28,11 +30,12 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError('');
     if (!isValidEmail(email)) return setError(t('val.email'));
-    if (phone && !isValidPhone(phone)) return setError(t('val.phone'));
+    if (phone && !isAcceptablePhone(phone)) return setError(t('val.phoneAny'));
+    if (phone && !(await checkPhone(phone))) return;
     setLoading(true);
     try {
       const parts = [message.trim() || t('auth.forgotMessageHint').replace(/^(mf\.|e\.g\.)\s*/i, '')];
-      if (phone) parts.push(`Simu / Phone: ${normalizePhone(phone)}`);
+      if (phone) parts.push(`Simu / Phone: ${phoneForApi(phone)}`);
       await apiClient.post('/auth/recovery', { email: email.trim(), message: parts.join(' — ') });
       setSent(true);
     } catch (err) {
